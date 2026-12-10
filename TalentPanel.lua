@@ -411,7 +411,14 @@ local function DropIndex()
 	return math.max(1, math.min(#ns.PlanSteps(), index))
 end
 
+-- Under the mouse, or chosen by the controller (the row or one of its arrows): the arrows show for both.
+local function Pointed(target)
+	if U.Hovered then return U.Hovered(target) end
+	return target:IsMouseOver()
+end
+
 -- The arrows on the row under the mouse (or in the pad's focus), the rank and the tick meanwhile hidden.
+
 local function Arrows(row, on)
 	row.up:SetShown(on and row.index > 1)
 	row.down:SetShown(on and row.index < #ns.PlanSteps())
@@ -461,7 +468,7 @@ local function OrderRow(index)
 		arrow:Hide()
 		arrow:HookScript("OnLeave", function(self)
 			local parent = self:GetParent()
-			if not parent:IsMouseOver() then Arrows(parent, false) end
+			if not Pointed(parent) then Arrows(parent, false) end
 		end)
 	end
 	row:RegisterForDrag("LeftButton")
@@ -492,7 +499,7 @@ local function OrderRow(index)
 	end)
 	row:SetScript("OnLeave", function(self)
 		pointed = nil
-		if not (self.up:IsMouseOver() or self.down:IsMouseOver()) then Arrows(self, false) end
+		if not (Pointed(self.up) or Pointed(self.down)) then Arrows(self, false) end
 		GameTooltip:Hide()
 		ns.DrawOverlay()
 	end)
@@ -524,7 +531,7 @@ local function DrawOrder()
 		row.name:SetText(SpellName(node))
 		row.rank:SetText(rank .. "/" .. node.most)
 		row.done:SetShown(taken)
-		Arrows(row, row:IsMouseOver())
+		Arrows(row, Pointed(row))
 		-- (the game look: the next one on the game's chosen row, no bar of Wanderer's beside it, no stripes)
 		local game = GameLook()
 		row.bar:SetShown(isNext and not game)
