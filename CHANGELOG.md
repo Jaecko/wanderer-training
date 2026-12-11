@@ -1,4 +1,4 @@
-# Wanderer Training 1.4.14
+# Wanderer Training 1.4.15
 
 ### Fixed
-- Talent order: the up and down arrows stay under the controller's focus, so the order can be changed without a mouse.
+- Tomes: a tome no longer shows as a number ("#1708"); a discreet "..." waits until the game sends its name.
