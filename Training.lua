@@ -198,6 +198,15 @@ local function SkillRank(skill)
 	return 0
 end
 
+-- An item's name for a screen: the game's, else the one Wanderer kept, else "..." while it comes (Wanderer's
+-- Util.ItemLabel; an older Wanderer: asked for here); never its number.
+local function ItemLabel(id)
+	if U.ItemLabel then return (U.ItemLabel(id)) end
+	local name = U.ItemName(id)
+	if not name then U.LoadItem(id) end
+	return name or "..."
+end
+
 local function SpellText(id)
 	local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)
 	if not name then Ask(id) end
@@ -297,7 +306,7 @@ function ns.BuildNow(level)
 				seen[tome.itemId] = true
 				local name, link, quality = U.ItemInfo(tome.itemId)
 				local entry = { kind = "tome", id = tome.itemId, key = "tome:" .. tome.itemId, level = tomeLevel,
-					name = name or U.ItemName(tome.itemId) or ("#" .. tome.itemId), icon = U.ItemIcon(tome.itemId), link = link,
+					name = name or ItemLabel(tome.itemId), icon = U.ItemIcon(tome.itemId), link = link,
 					quality = quality, cost = tome.cost, price = Discounted(tome.cost, classPct), known = ns.DB().tomes[tome.itemId] == true, mine = true }
 				Settle(entry, level)
 				entries[#entries + 1] = entry
