@@ -157,7 +157,8 @@ local function Rule(spell)
 	local useful = ns.USEFUL and ns.USEFUL[ns.class]
 	if not useful then return nil, false end
 	local root = ns.Root(spell)
-	return useful[root] or useful[spell.id], true, root
+	-- (a talent's ranks: the rule may stand under the talent)
+	return useful[root] or useful[spell.id] or useful[spell.requiredTalentId or 0], true, root
 end
 
 -- The ways a spell serves: { key = true }, or nil for every way.

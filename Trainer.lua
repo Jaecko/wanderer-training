@@ -110,7 +110,7 @@ local function Entries()
 	local byName, ranks = {}, {}
 	model = ns.class and ns.Build() or nil
 	if not model then return byName, false end
-	for _, entry in ipairs(model.entries) do
+	local function Note(entry)
 		if entry.kind == "spell" and entry.name then
 			if entry.sub then byName[entry.name .. "|" .. entry.sub] = entry end
 			-- (by its rank's number too: the game may not give a rank's words before it is known; a number two
@@ -126,6 +126,8 @@ local function Entries()
 			end
 		end
 	end
+	for _, entry in ipairs(model.entries) do Note(entry) end
+	for _, entry in ipairs(model.unsure) do Note(entry) end
 	return byName, true
 end
 
@@ -172,7 +174,7 @@ local function Read()
 			if service.entry and service.entry.missing then service.earlier = true end
 			if service.entry then
 				mine = true
-				if service.entry.status == "now" and state == "available" then prices[#prices + 1] = service end
+				if service.entry.status == "now" and state == "available" and not service.entry.unsure then prices[#prices + 1] = service end
 			end
 			services[#services + 1] = service
 		end

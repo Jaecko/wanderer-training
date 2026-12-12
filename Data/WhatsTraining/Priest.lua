@@ -18,7 +18,7 @@ class.spellsByLevel = {
 		{id = 592, cost = 800, requiredIds = {17}}
 	},
 	[14] = {
-		{id = 528, cost = 1200},
+		{id = 528, cost = 900},
 		{id = 8122, cost = 1200},
 		{id = 6074, cost = 1200, requiredIds = {139}},
 		{id = 598, cost = 1200, requiredIds = {591}}
@@ -35,7 +35,7 @@ class.spellsByLevel = {
 	[20] = {
 		{id = 2944, cost = 300},
 		{id = 9578, cost = 3000, requiredIds = {586}},
-		{id = 6346, cost = 300},
+		{id = 6346, cost = 2100},
 		{id = 2061, cost = 3000},
 		{id = 14914, cost = 3000},
 		{id = 7128, cost = 3000, requiredIds = {588}},
@@ -93,7 +93,7 @@ class.spellsByLevel = {
 		{id = 1277634, cost = 500, requiredIds = {1277462}, race = 7}
 	},
 	[32] = {
-		{id = 552, cost = 11000},
+		{id = 552, cost = 8000},
 		{id = 1240770, cost = 11000, requiredIds = {401937}, requiredTalentId = 401937},
 		{id = 9473, cost = 11000, requiredIds = {9472}},
 		{id = 8131, cost = 11000, requiredIds = {8129}},
@@ -103,7 +103,7 @@ class.spellsByLevel = {
 	[34] = {
 		{id = 1277374, cost = 600, requiredIds = {1277372}, race = 1},
 		{id = 6064, cost = 12000, requiredIds = {6063}},
-		{id = 1706, cost = 12000},
+		{id = 1706, cost = 9000},
 		{id = 8105, cost = 12000, requiredIds = {8104}},
 		{id = 10880, cost = 12000, requiredIds = {2010}},
 		{id = 2767, cost = 12000, requiredIds = {992}},

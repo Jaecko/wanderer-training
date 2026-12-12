@@ -8,7 +8,7 @@ local maul = {6807, 6808, 6809, 8972, 9745, 9880, 9881}
 local shred = {5221, 6800, 8992, 9829, 9830}
 local rake = {1822, 1823, 1824, 9904}
 local dash = {1850, 9821}
-local claw = {16942, 3029, 5201, 9849, 9850}
+local claw = {1082, 3029, 5201, 9849, 9850}
 local cower = {8998, 9000, 9892}
 local rip = {1079, 9492, 9493, 9752, 9894, 9896}
 local ferociousBite = {22568, 22827, 22828, 22829}
@@ -99,7 +99,7 @@ class.spellsByLevel = {
 	},
 	[28] = {
 		{id = 5209, cost = 4500, requiredIds = {5487}},
-		{id = 3029, cost = 4500, requiredIds = {16942}, requiredTalentId = 16942},
+		{id = 3029, cost = 4500, requiredIds = {1082}},
 		{id = 8998, cost = 4500, requiredIds = {768}},
 		{id = 5195, cost = 4500, requiredIds = {1062}},
 		{id = 8927, cost = 4500, requiredIds = {8926}},
@@ -143,7 +143,7 @@ class.spellsByLevel = {
 		{id = 9493, cost = 8000, requiredIds = {9492}}
 	},
 	[38] = {
-		{id = 5201, cost = 9000, requiredIds = {3029}, requiredTalentId = 16942},
+		{id = 5201, cost = 9000, requiredIds = {3029}},
 		{id = 5196, cost = 9000, requiredIds = {5195}},
 		{id = 8903, cost = 9000, requiredIds = {6778}},
 		{id = 18657, cost = 9000, requiredIds = {2637}},
@@ -194,17 +194,16 @@ class.spellsByLevel = {
 		{id = 8905, cost = 16000, requiredIds = {6780}}
 	},
 	[48] = {
-		{id = 9849, cost = 17000, requiredIds = {5201}, requiredTalentId = 16942},
+		{id = 9849, cost = 17000, requiredIds = {5201}},
 		{id = 9852, cost = 17000, requiredIds = {5196}},
 		{id = 22828, cost = 17000, requiredIds = {22827}},
 		{id = 16813, cost = 17000, requiredIds = {16812, 9852}},
-		{id = 1238070, cost = 17000, requiredIds = {1238069}, requiredTalentId = 407995},
 		{id = 9856, cost = 17000, requiredIds = {9750}},
 		{id = 1237950, cost = 17000, requiredIds = {1237949}}
 	},
 	[50] = {
 		-- (Primal Bite rank 2: level 50 at the trainer on Forever, as a player saw it; the data said 36)
-		{id = 1238069, cost = 8000, requiredIds = {407995}, requiredTalentId = 407995},
+		{id = 1238069, cost = 18000, requiredIds = {407995}, requiredTalentId = 407995},
 		{id = 9888, cost = 18000, requiredIds = {9758}},
 		{id = 17401, cost = 18000, requiredIds = {16914}},
 		{id = 24976, cost = 18000, requiredIds = {24975}, requiredTalentId = 5570},
@@ -237,10 +236,13 @@ class.spellsByLevel = {
 	[56] = {
 		{id = 22829, cost = 25000, requiredIds = {22828}},
 		{id = 9889, cost = 25000, requiredIds = {9888}},
-		{id = 9827, cost = 25000, requiredIds = {9823}}
+		{id = 9827, cost = 25000, requiredIds = {9823}},
+		-- (unsure: Primal Bite ranks 3 and 4 moved with rank 2 and their levels are not known; the level and the
+		-- price here only keep the ranks in order: nothing is shown before your trainer has said them)
+		{id = 1238070, cost = 17000, requiredIds = {1238069}, requiredTalentId = 407995, unsure = true}
 	},
 	[58] = {
-		{id = 9850, cost = 26000, requiredIds = {9849}, requiredTalentId = 16942},
+		{id = 9850, cost = 26000, requiredIds = {9849}},
 		{id = 9853, cost = 26000, requiredIds = {9852}},
 		{id = 18658, cost = 26000, requiredIds = {18657}},
 		{id = 1235827, cost = 26000, requiredIds = {1235826}},
@@ -255,7 +257,7 @@ class.spellsByLevel = {
 		{id = 17402, cost = 28000, requiredIds = {17401}},
 		{id = 24977, cost = 28000, requiredIds = {24976}, requiredTalentId = 5570},
 		{id = 9885, cost = 28000, requiredIds = {9884}},
-		{id = 1238073, cost = 28000, requiredIds = {1238070}, requiredTalentId = 407995},
+		{id = 1238073, cost = 28000, requiredIds = {1238070}, requiredTalentId = 407995, unsure = true},
 		{id = 9913, cost = 28000, requiredIds = {6783}},
 		{id = 20748, cost = 28000, requiredIds = {20747}},
 		{id = 9858, cost = 28000, requiredIds = {9857}},

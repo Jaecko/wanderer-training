@@ -186,6 +186,10 @@ function ns.NotePrices(services)
 	return changed
 end
 
+-- A rank whose level the data does not know (spell.unsure), not yet told by your class trainer: left out of the
+-- list and of the sums, nothing about it is said.
+function ns.Unsure(spell) return spell.unsure == true and not ns.DB().levels[spell.id] end
+
 -- The level a class trainer asks for each rank it lists, kept for this character when it differs from the data's
 -- (the trainer is the truth: Forever moved some ranks). services: { { level, exact, entry } }.
 function ns.NoteLevels(services)
@@ -194,8 +198,9 @@ function ns.NoteLevels(services)
 		local entry = service.exact and service.entry
 		local spell = entry and entry.kind == "spell" and not entry.quest and ns.byId[entry.id]
 		local level = tonumber(service.level)
-		if spell and level and level > 0 and spell.level ~= level then
-			levels[entry.id] = level ~= spell.dataLevel and level or nil
+		if spell and level and level > 0 and (spell.level ~= level or ns.Unsure(spell)) then
+			-- (an unsure rank: kept even when it is the data's, the trainer has said it)
+			levels[entry.id] = (spell.unsure or level ~= spell.dataLevel) and level or nil
 			spell.level = level
 			changed = true
 		end
@@ -300,7 +305,7 @@ function ns.Build(level)
 end
 
 function ns.BuildNow(level)
-	local entries = {}
+	local entries, unsure = {}, {}
 	local classPct = ClassDiscount()
 	-- The class spells.
 	for _, spells in pairs(spellsByLevel) do
@@ -327,7 +332,10 @@ function ns.BuildNow(level)
 				end
 			end
 			Settle(entry, level)
-			entries[#entries + 1] = entry
+			-- (kept apart: only the trainer's window reads it, with the trainer's own level and price)
+			entry.unsure = ns.Unsure(spell)
+			local list = entry.unsure and unsure or entries
+			list[#list + 1] = entry
 		end
 	end
 	-- The weapon skills of your class.
@@ -385,7 +393,7 @@ function ns.BuildNow(level)
 			if entry.status == "later" and entry.level == nextLevel then Add(sums.next, entry) end
 		end
 	end
-	return { entries = entries, next = nextLevel, sums = sums, level = level }
+	return { entries = entries, unsure = unsure, next = nextLevel, sums = sums, level = level }
 end
 
 -- Set aside, taken back; counted anyway, no longer.
@@ -974,7 +982,7 @@ function ns.SpellTipLines(id)
 	if ns.Learned(id) then
 		local after = ns.NextRank(id)
 		local later = after and ns.byId[after]
-		if later and not later.quest then
+		if later and not later.quest and not ns.Unsure(later) then
 			local price, seen = ns.PriceOf(after)
 			local level = UnitLevel and UnitLevel("player") or 1
 			local text = (later.level or 0) <= level and L.TIP_NEXT_NOW:format(U.CoinsWords(price))
