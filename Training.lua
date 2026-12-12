@@ -842,7 +842,11 @@ function ns.RanksTooltip()
 	lines[#lines + 1] = { " " }
 	lines[#lines + 1] = { (U.UsingPad and U.UsingPad()) and L.RANKS_HINT_PAD or L.RANKS_HINT, 0.6, 0.57, 0.5 }
 	if (ns.OldRanks().macros or {})[1] then lines[#lines + 1] = { L.MACROS_HINT, 0.6, 0.57, 0.5 } end
-	if Fighting() then lines[#lines + 1] = { L.RANKS_COMBAT, 1, 0.45, 0.35 } end
+	if Fighting() then
+		-- (the "bad" role follows the colour vision; an older core has none to hand)
+		local bad = W and W.Skin and W.Skin.COLORS and W.Skin.COLORS.bad
+		lines[#lines + 1] = bad and { L.RANKS_COMBAT, bad[1], bad[2], bad[3] } or { L.RANKS_COMBAT, 1, 0.45, 0.35 }
+	end
 	return lines
 end
 

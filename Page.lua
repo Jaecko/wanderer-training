@@ -651,6 +651,7 @@ function ns.Draw(keep)
 	DrawList()
 	DrawWeapons()
 	view.known:Refresh()
+	if view.pets then view.pets:SetShown(ns.class == "HUNTER") end
 end
 
 -- Built once ----------------------------------------------------------------------------------------------------
@@ -824,6 +825,12 @@ function ns.BuildPage()
 	-- (above the button: beside the ways' title, it fell on the talents planned)
 	view.pin:SetPoint("BOTTOMLEFT", right, "BOTTOMLEFT", 0, 4)
 	view.known:SetPoint("BOTTOMLEFT", view.pin, "TOPLEFT", 0, 8)
+	-- Beside it, for a hunter: the abilities of its pets (Pets.lua).
+	view.pets = PageButton(right, L.PETS_OPEN, 140, 26, function() if ns.TogglePets then ns.TogglePets() end end, L.PETS_OPEN_DESC)
+	-- (as wide as its words, never past the column)
+	view.pets:SetWidth(math.min(RIGHT - view.pin:GetWidth() - 8, math.max(110, (view.pets:GetFontString() and U.Measure(view.pets:GetFontString(), "GetStringWidth", 0) or 0) + 30)))
+	view.pets:SetPoint("LEFT", view.pin, "RIGHT", 8, 0)
+	view.pets:Hide()
 	-- Under the list: the old ranks on your bars, when there are some (a right click: a rank kept on purpose).
 	view.ranks = CreateFrame("Button", nil, page)
 	view.ranks:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 0)

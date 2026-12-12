@@ -224,6 +224,15 @@ function ns.Init()
 			o.Checkbox("training", "talentsMarks", L.MARKS_OPTION, L.MARKS_OPTION_DESC)
 			o.Checkbox("training", "talentsGuard", L.GUARD_OPTION, L.GUARD_OPTION_DESC)
 
+			-- (a hunter's pets: their abilities in a window of their own)
+			if ns.class == "HUNTER" and ns.TogglePets then
+				o.Header(L.PETS_TITLE)
+				o.Button(L.PETS_TITLE, L.OPEN, L.PETS_OPEN_DESC, function()
+					o.CloseSettings()
+					ns.TogglePets()
+				end)
+			end
+
 			o.Header(L.RANKS_KEPT_OPTION, { advanced = true })
 			local forget = o.Button(L.RANKS_KEPT_OPTION, L.RANKS_FORGET, L.RANKS_FORGET_DESC, function() ns.ForgetKeptRanks() end)
 			-- (with a controller: the top button keeps a rank)
@@ -236,6 +245,7 @@ function ns.Init()
 		local typed = (text or ""):lower()
 		if typed:find("talent", 1, true) and typed:find("dump", 1, true) then return ns.TalentsDump() end
 		if typed:find("talent", 1, true) then return ns.ToggleTalents() end
+		if typed:find("pet", 1, true) and ns.TogglePets then return ns.TogglePets() end
 		ns.Toggle()
 	end
 	if W.OnComparisonChanged then W.OnComparisonChanged(ns.Changed) end
