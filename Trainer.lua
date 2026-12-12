@@ -107,12 +107,19 @@ end
 -- The spells of the class known by Wanderer Training, by name and rank (to know what counts).
 local model
 local function Entries()
-	local byName = {}
+	local byName, ranks = {}, {}
 	model = ns.class and ns.Build() or nil
 	if not model then return byName, false end
 	for _, entry in ipairs(model.entries) do
 		if entry.kind == "spell" and entry.name then
 			if entry.sub then byName[entry.name .. "|" .. entry.sub] = entry end
+			-- (by its rank's number too: the game may not give a rank's words before it is known; a number two
+			-- ranks share, a rank missing from the data, tells nothing)
+			local number = ns.RankNumber and ns.RankNumber(entry.id)
+			local key = number and entry.name .. "#" .. number
+			if key then byName[key] = byName[key] == nil and entry or false end
+			ranks[entry.name] = (ranks[entry.name] or 0) + 1
+			byName[entry.name .. "#count"] = ranks[entry.name]
 			local loose = byName[entry.name .. "|"]
 			if entry.status ~= "known" and (not loose or entry.level < loose.level) then
 				byName[entry.name .. "|"] = entry
@@ -156,7 +163,12 @@ local function Read()
 			-- (the skill it asks, reached or not: a profession's list goes in that order)
 			service.rank = U.Clean(skillName) and tonumber(U.Clean(skillRank)) or nil
 			service.later = state == "unavailable" and service.level > level and service.level or nil
-			service.entry = byName[name .. "|" .. (sub or "")] or byName[name .. "|"]
+			-- (the very rank: its words, else its number, else the one spell of that name; the others matched by name
+			-- only, for what counts)
+			local number = service.sub and tonumber(service.sub:match("%d+"))
+			local exact = service.sub and byName[name .. "|" .. service.sub] or number and byName[name .. "#" .. number]
+				or not number and byName[name .. "#count"] == 1 and (byName[name .. "#1"] or byName[name .. "|"]) or nil
+			service.entry, service.exact = exact or byName[name .. "|"], exact ~= nil
 			if service.entry and service.entry.missing then service.earlier = true end
 			if service.entry then
 				mine = true
@@ -168,6 +180,8 @@ local function Read()
 	ns.NoteDiscounts(prices)
 	-- (every price it asks, kept: the sums use them from now on)
 	ns.NotePrices(services)
+	-- (and the level it asks for each: preferred to the data's from now on)
+	ns.NoteLevels(services)
 	return mine
 end
 ns.TrainerServices = function() Read() return services end -- (tests)

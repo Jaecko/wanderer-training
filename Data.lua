@@ -30,7 +30,7 @@ function ns.SpellsFor(class, side, race)
 			for _, each in ipairs(entry.races or {}) do if each == race then mine = true end end
 			if mine then
 				out[entry.level] = out[entry.level] or {}
-				out[entry.level][#out[entry.level] + 1] = { id = id, cost = 0, quest = true }
+				out[entry.level][#out[entry.level] + 1] = { id = id, cost = 0, quest = true, quests = entry.quests }
 				break
 			end
 		end

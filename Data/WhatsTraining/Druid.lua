@@ -138,7 +138,6 @@ class.spellsByLevel = {
 	[36] = {
 		{id = 22842, cost = 8000, requiredIds = {5487}},
 		{id = 9005, cost = 8000, requiredIds = {768}},
-		{id = 1238069, cost = 8000, requiredIds = {407995}, requiredTalentId = 407995},
 		{id = 8941, cost = 8000, requiredIds = {8940}},
 		{id = 1237949, cost = 8000, requiredIds = {1237948}},
 		{id = 9493, cost = 8000, requiredIds = {9492}}
@@ -204,6 +203,8 @@ class.spellsByLevel = {
 		{id = 1237950, cost = 17000, requiredIds = {1237949}}
 	},
 	[50] = {
+		-- (Primal Bite rank 2: level 50 at the trainer on Forever, as a player saw it; the data said 36)
+		{id = 1238069, cost = 8000, requiredIds = {407995}, requiredTalentId = 407995},
 		{id = 9888, cost = 18000, requiredIds = {9758}},
 		{id = 17401, cost = 18000, requiredIds = {16914}},
 		{id = 24976, cost = 18000, requiredIds = {24975}, requiredTalentId = 5570},

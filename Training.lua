@@ -26,6 +26,7 @@ function ns.DB()
 	db.tomes = type(db.tomes) == "table" and db.tomes or {}
 	db.keepRanks = type(db.keepRanks) == "table" and db.keepRanks or {}
 	db.prices = type(db.prices) == "table" and db.prices or {}
+	db.levels = type(db.levels) == "table" and db.levels or {}
 	if db.goal ~= nil and not (type(db.goal) == "table" and type(db.goal.amount) == "number") then db.goal = nil end
 	return db
 end
@@ -33,6 +34,7 @@ end
 -- The character, the data for it ---------------------------------------------------------------------------
 
 local spellsByLevel, overridden = {}, {}
+local needers = {} -- a spell id -> the spells of the data that ask it first (a later rank, Dire Bear Form after Bear Form)
 local tomeItems = {}
 ns.byId = {}
 
@@ -52,10 +54,18 @@ function ns.LoadCharacter()
 	end
 	ns.Invalidate()
 	ns.ForgetRoots()
+	wipe(needers)
+	local levels = ns.DB().levels
 	for level, spells in pairs(spellsByLevel) do
 		for _, spell in ipairs(spells) do
-			spell.level = level
+			-- (the level the class trainer asks, once seen there, over the data's)
+			spell.dataLevel = level
+			spell.level = not spell.quest and tonumber(levels[spell.id]) or level
 			ns.byId[spell.id] = spell
+			for _, need in ipairs(spell.requiredIds or {}) do
+				needers[need] = needers[need] or {}
+				table.insert(needers[need], spell.id)
+			end
 		end
 	end
 	ns.ForgetFollowing()
@@ -80,17 +90,35 @@ end
 
 ns.Learned = Learned
 
--- Known: learned, or a later rank that replaced it learned.
-function ns.Known(id)
-	if Learned(id) then return true end
-	local group = overridden[id]
-	if not group then return false end
-	local mine, known = 0, 0
-	for index, other in ipairs(group) do
-		if other == id then mine = index end
-		if Learned(other) then known = index end
+-- (a quest that teaches it done: C_QuestLog's word)
+local function QuestDone(id)
+	local spell = ns.byId[id]
+	if not (spell and spell.quests and C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) then return false end
+	for _, quest in ipairs(spell.quests) do
+		if C_QuestLog.IsQuestFlaggedCompleted(quest) then return true end
 	end
-	return mine <= known
+	return false
+end
+
+-- Known: learned, its quest done, a later rank that replaced it learned, or a spell that asks it first known (the
+-- game takes some away once replaced: Bear Form by Dire Bear Form, a talent's rank 1 by its rank 2).
+function ns.Known(id, seen)
+	if Learned(id) or QuestDone(id) then return true end
+	local group = overridden[id]
+	if group then
+		local mine, known = 0, 0
+		for index, other in ipairs(group) do
+			if other == id then mine = index end
+			if Learned(other) then known = index end
+		end
+		if mine <= known then return true end
+	end
+	seen = seen or {}
+	seen[id] = true
+	for _, later in ipairs(needers[id] or {}) do
+		if not seen[later] and ns.Known(later, seen) then return true end
+	end
+	return false
 end
 
 -- Prices -------------------------------------------------------------------------------------------------------
@@ -144,12 +172,31 @@ function ns.NotePrices(services)
 	local prices, changed = ns.DB().prices, false
 	for _, service in ipairs(services) do
 		local entry = service.entry
-		-- (only the very rank: its name and its rank both the trainer's)
-		local id = entry and service.state ~= "used" and entry.kind == "spell" and not entry.quest
-			and (entry.sub or "") == (service.sub or "") and entry.id
+		-- (only the very rank: matched by the trainer's reading, else its name and its rank both the trainer's)
+		local exact = service.exact
+		if exact == nil then exact = entry and (entry.sub or "") == (service.sub or "") end
+		local id = entry and exact and service.state ~= "used" and entry.kind == "spell" and not entry.quest and entry.id
 		local cost = tonumber(service.cost)
 		if id and cost and cost >= 0 and prices[id] ~= cost then
 			prices[id] = cost
+			changed = true
+		end
+	end
+	if changed then ns.Changed() end
+	return changed
+end
+
+-- The level a class trainer asks for each rank it lists, kept for this character when it differs from the data's
+-- (the trainer is the truth: Forever moved some ranks). services: { { level, exact, entry } }.
+function ns.NoteLevels(services)
+	local levels, changed = ns.DB().levels, false
+	for _, service in ipairs(services) do
+		local entry = service.exact and service.entry
+		local spell = entry and entry.kind == "spell" and not entry.quest and ns.byId[entry.id]
+		local level = tonumber(service.level)
+		if spell and level and level > 0 and spell.level ~= level then
+			levels[entry.id] = level ~= spell.dataLevel and level or nil
+			spell.level = level
 			changed = true
 		end
 	end
@@ -256,10 +303,10 @@ function ns.BuildNow(level)
 	local entries = {}
 	local classPct = ClassDiscount()
 	-- The class spells.
-	for spellLevel, spells in pairs(spellsByLevel) do
+	for _, spells in pairs(spellsByLevel) do
 		for _, spell in ipairs(spells) do
 			local name, sub, icon, link = SpellText(spell.id)
-			local entry = { kind = "spell", id = spell.id, key = ns.Root(spell), level = spellLevel, name = name, sub = sub,
+			local entry = { kind = "spell", id = spell.id, key = ns.Root(spell), level = spell.level, name = name, sub = sub,
 				icon = icon, link = link, cost = spell.cost or 0, quest = spell.quest, known = ns.Known(spell.id),
 				mine = ns.InMyWays(spell) }
 			-- (the trainer's own price, once seen there)
@@ -401,6 +448,22 @@ local function Rank(id)
 	local sub = C_Spell and C_Spell.GetSpellSubtext and C_Spell.GetSpellSubtext(id)
 	return (sub and sub ~= "") and sub or nil
 end
+-- A spell's rank in the data, counted along its requirements of the same name (Primal Bite: the talent is rank 1,
+-- the trainer's first is rank 2); nil while its name is not known. Matches the number of the trainer's "Rank 2".
+function ns.RankNumber(id)
+	local name, number = Name(id), 1
+	if not name then return nil end
+	for _ = 1, 40 do
+		local spell, before = ns.byId[id], nil
+		for _, need in ipairs(spell and spell.requiredIds or {}) do
+			if need ~= id and Name(need) == name then before = need end
+		end
+		if not before then return number end
+		id, number = before, number + 1
+	end
+	return number
+end
+
 -- (a requirement of another name is another spell, not an earlier rank; a name not known yet: trusted)
 local function SameSpell(a, b)
 	local first, second = Name(a), Name(b)
