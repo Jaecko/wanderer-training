@@ -128,12 +128,16 @@ local function Create()
 			Skin.Play(ok and "click" or "refuse")
 		end)
 		button:SetScript("OnEnter", function(self)
-			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			if self.node.spell then GameTooltip:SetSpellByID(self.node.spell) else GameTooltip:AddLine("\194\183", Skin.COLORS.muted[1], Skin.COLORS.muted[2], Skin.COLORS.muted[3]) end
-			GameTooltip:AddLine((U.UsingPad and U.UsingPad()) and L.PLAN_TIP_PAD or L.PLAN_TIP, Skin.COLORS.blue[1], Skin.COLORS.blue[2], Skin.COLORS.blue[3], true)
-			GameTooltip:Show()
+			local muted, blue = Skin.COLORS.muted, Skin.COLORS.blue
+			local help = (U.UsingPad and U.UsingPad()) and L.PLAN_TIP_PAD or L.PLAN_TIP
+			local extra = { { help, blue[1], blue[2], blue[3] } }
+			if self.node.spell and Skin.ShowGameTip then
+				Skin.ShowGameTip(self, { spell = self.node.spell }, "ANCHOR_RIGHT", extra)
+			else
+				Skin.ShowTip(self, { { "\194\183", muted[1], muted[2], muted[3] }, extra[1] }, "ANCHOR_RIGHT")
+			end
 		end)
-		button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		button:SetScript("OnLeave", function(self) Skin.HideTip(self) end)
 		return button
 	end
 	view.empty = Skin.Text(window, "GameTooltipText", "muted")

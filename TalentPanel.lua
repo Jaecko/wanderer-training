@@ -108,13 +108,15 @@ local function Catcher(node)
 	end)
 	catcher:SetScript("OnEnter", function(self)
 		ns.HoverTalent(self.node)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		if self.node.spell then pcall(GameTooltip.SetSpellByID, GameTooltip, self.node.spell) end
-		GameTooltip:AddLine(L.SIM_TIP, BLUE[1], BLUE[2], BLUE[3], true)
-		GameTooltip:Show()
+		local extra = { { L.SIM_TIP, BLUE[1], BLUE[2], BLUE[3] } }
+		if self.node.spell and Skin.ShowGameTip then
+			Skin.ShowGameTip(self, { spell = self.node.spell }, "ANCHOR_RIGHT", extra)
+		else
+			Skin.ShowTip(self, extra, "ANCHOR_RIGHT")
+		end
 	end)
-	catcher:SetScript("OnLeave", function()
-		GameTooltip:Hide()
+	catcher:SetScript("OnLeave", function(self)
+		Skin.HideTip(self)
 		ns.HoverTalent(nil)
 	end)
 	catchers[node.id] = catcher

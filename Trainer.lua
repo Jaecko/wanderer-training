@@ -383,10 +383,11 @@ local function Dress(line)
 	line:HookScript("OnEnter", function(self)
 		-- The game's own tooltip of the service.
 		local service = self.entry and self.entry.service
-		if service and GameTooltip.SetTrainerService then
-			GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-			GameTooltip:SetTrainerService(service.index)
-			GameTooltip:Show()
+		if service and Skin.ShowGameTip then
+			Skin.ShowGameTip(self, function(tip)
+				if not tip.SetTrainerService then return false end
+				tip:SetTrainerService(service.index)
+			end, "ANCHOR_LEFT")
 		end
 	end)
 end
