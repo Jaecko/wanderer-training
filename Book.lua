@@ -188,7 +188,7 @@ function ns.Init()
 		slash = "/wtraining",
 		title = L.ADDON,
 		news = L.NEWS_LINES,
-		defaults = { remind = false, trainer = true, talentsReminder = true, naowhPanel = true, spellTips = true,
+		defaults = { remind = false, trainer = true, talentsReminder = true, spellTips = true,
 			talentsPanel = true, talentsMarks = true, talentsGuard = true, ranksAuto = true },
 		launcher = { label = L.TITLE, open = function() ns.Toggle() end, attention = function() return ns.Attention() end,
 			summary = function() return ns.Summary() end },
@@ -202,11 +202,7 @@ function ns.Init()
 				o.CloseSettings()
 				ns.Open()
 			end)
-			local trainer = o.Checkbox("training", "trainer", L.TRAINER_OPTION, L.TRAINER_OPTION_DESC)
-			-- (only with Naowh Training there: its panel at the class trainer)
-			if ns.NaowhTraining() then
-				o.Under(o.Checkbox("training", "naowhPanel", L.NAOWH_PANEL, L.NAOWH_PANEL_DESC), trainer, o.IsOn("training", "trainer"))
-			end
+			o.Checkbox("training", "trainer", L.TRAINER_OPTION, L.TRAINER_OPTION_DESC)
 			o.Checkbox("training", "spellTips", L.SPELL_TIPS, L.SPELL_TIPS_DESC)
 			o.Checkbox("training", "ranksAuto", L.RANKS_AUTO, L.RANKS_AUTO_DESC)
 

@@ -652,42 +652,6 @@ local function Create()
 	Skin.Get(window):Layout()
 end
 
--- Naowh's panel ----------------------------------------------------------------------------------------------------
-
--- Naowh Training's "Train Now" panel is docked to the game's class trainer window; with that window out of sight,
--- the panel would stay at the screen's edge over ours, a second learning panel. While it is on, at a class trainer
--- the game's window stays where Naowh expects it (an option, on): one learning panel at a time, ours a click away.
--- Their settings are only read, their frames never touched.
-local function NaowhSays(store, ...)
-	local naowh = _G.NaowhForever
-	local settings = type(naowh) == "table" and naowh[store]
-	if type(settings) ~= "table" or type(settings.Get) ~= "function" then return false end
-	for _, key in ipairs({ ... }) do
-		local ok, value = pcall(settings.Get, key)
-		if not (ok and value) then return false end
-	end
-	return true
-end
-local function Loaded(addon) return C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(addon) and true or false end
-
-function ns.NaowhTraining() return Loaded("NaowhForever_Training") end
-function ns.NaowhPanel() return ns.NaowhTraining() and NaowhSays("TrainingSettings", "enabled", "trainerPanel") end
--- (Naowh's own card after a trainer, with its rank updates: ours keeps quiet then)
-function ns.NaowhRanks() return Loaded("NaowhForever_QoL") and NaowhSays("QoLSettings", "enabled", "trainerPopup", "trainerRanks") end
-
-local function MakeWay()
-	local settings = Settings()
-	if not (settings and settings.naowhPanel ~= false and ns.NaowhPanel()) then return false end
-	return not U.Clean(U.Safe(IsTradeskillTrainer))
-end
-
--- A trainer of your class's spells (Naowh's panel shows only there); its list not come yet: taken as one, and
--- looked at again a moment after.
-local function ClassHere()
-	if (U.Clean(U.Safe(GetNumTrainerServices)) or 0) == 0 then return true end
-	return Read()
-end
-
 -- The game's window --------------------------------------------------------------------------------------------
 
 local function GameFrame() return _G.ClassTrainerFrame end
@@ -714,14 +678,10 @@ local function Reopen()
 	return reopen
 end
 
--- (beside it; under it while Naowh's panel takes its side)
+-- (beside it)
 local function PlaceReopen()
 	reopen:ClearAllPoints()
-	if ns.NaowhPanel() then
-		reopen:SetPoint("TOPRIGHT", GameFrame(), "BOTTOMRIGHT", 0, -6)
-	else
-		reopen:SetPoint("TOPLEFT", GameFrame(), "TOPRIGHT", 6, -4)
-	end
+	reopen:SetPoint("TOPLEFT", GameFrame(), "TOPRIGHT", 6, -4)
 end
 
 function ns.UseGameTrainer()
@@ -754,29 +714,17 @@ local function Arrive()
 	learned = nil
 	learnedHere = false
 	HookGameWindow()
-	-- The game's window: the option off, or Naowh's panel beside it (then ours one click away, by the link under it).
-	local yielding = Replaces() and MakeWay() and ClassHere()
-	if yielding or not Replaces() then
+	-- The game's window: the option off.
+	if not Replaces() then
 		mode = "game"
 		if unclosed then
 			CloseHeaders(unclosed)
 			unclosed = nil
 		end
-		if yielding then
-			ns.UseGameTrainer()
-			-- (the game's window may come a moment later: the link with it)
-			C_Timer.After(0, function()
-				if not (atTrainer and mode == "game") then return end
-				HookGameWindow()
-				ns.UseGameTrainer()
-			end)
-		end
 		C_Timer.After(0.5, function()
 			if not atTrainer then return end
 			local ok, class = pcall(Read)
-			if not ok then return GiveBack(class) end
-			-- (no class spells here after all, a weapon master or a riding trainer: Naowh's panel stays away, ours comes)
-			if yielding and mode == "game" and not class then ns.UseWandererTrainer() end
+			if not ok then GiveBack(class) end
 		end)
 		return
 	end
@@ -788,10 +736,9 @@ local function Arrive()
 	end)
 end
 
--- Learned at the game's window, older ranks left on the bars: said once, the page updates them (unless Naowh's
--- card already says it). Wanderer off: nothing said.
+-- Learned at the game's window, older ranks left on the bars: said once, the page updates them. Wanderer off: nothing said.
 local function TellRanks()
-	if not Settings() or ns.NaowhRanks() then return end
+	if not Settings() then return end
 	local text = ns.RanksText()
 	if text then W.Toast(L.RANKS_TITLE, text .. "\n" .. L.RANKS_TOAST, { kicker = "Wanderer", duration = 8 }) end
 end
