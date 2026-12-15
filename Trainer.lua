@@ -700,6 +700,8 @@ local function HookGameWindow()
 	local frame = GameFrame()
 	if hooked or not frame then return end
 	hooked = true
+	-- Kept off-screen, not tucked: the game shows its trainer then asks ClassTrainerFrame:IsVisible() and closes the trainer
+	-- when it is not (Blizzard_TrainerUI_Bootstrap, ClassTrainerFrame_Show); the frame also exists only once its addon loaded.
 	placeGame = Skin.AsideGameWindow(frame, function() return atTrainer and mode == "wanderer" end)
 end
 
