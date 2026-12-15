@@ -497,7 +497,7 @@ local function OrderRow(index)
 		pointed = self.node
 		Arrows(self, true)
 		ns.DrawOverlay()
-		if Skin.ShowTip then Skin.ShowTip(self, { L.MOVE_HINT }, "ANCHOR_RIGHT") end
+		if Skin.ShowTip then Skin.ShowTip(self, { (U.UsingPad and U.UsingPad()) and L.MOVE_HINT_PAD or L.MOVE_HINT }, "ANCHOR_RIGHT") end
 	end)
 	row:SetScript("OnLeave", function(self)
 		pointed = nil

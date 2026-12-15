@@ -325,4 +325,5 @@ ns.LOCALES.esES = {
 	PETS_CARD_DESC = "Su ficha en Wanderer Bestiary.",
 	PETS_NO_PLACE = "Sin lugar en el mapa para %s: vive dentro de una mazmorra.",
 	PETS_TIP_BEAST = "Clic: el camino. Clic derecho: sus opciones.",
+	MOVE_HINT_PAD = "Sus flechas toman este punto en otro nivel.",
 }

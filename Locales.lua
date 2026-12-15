@@ -329,6 +329,7 @@ local LOCALES = {
 		PETS_CARD_DESC = "Its card in Wanderer Bestiary.",
 		PETS_NO_PLACE = "No place on the map for %s: it lives inside a dungeon.",
 		PETS_TIP_BEAST = "Click: the way there. Right click: its choices.",
+		MOVE_HINT_PAD = "Its arrows take this point at another level.",
 	},
 }
 ns.LOCALES = LOCALES

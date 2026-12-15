@@ -325,4 +325,5 @@ ns.LOCALES.ptBR = {
 	PETS_CARD_DESC = "A ficha dela no Wanderer Bestiary.",
 	PETS_NO_PLACE = "Sem lugar no mapa para %s: ela vive dentro de uma masmorra.",
 	PETS_TIP_BEAST = "Clique: o caminho. Clique direito: suas opções.",
+	MOVE_HINT_PAD = "As setas dele pegam este ponto em outro nível.",
 }

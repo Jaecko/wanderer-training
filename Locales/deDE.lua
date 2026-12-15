@@ -325,4 +325,5 @@ ns.LOCALES.deDE = {
 	PETS_CARD_DESC = "Seine Karte in Wanderer Bestiary.",
 	PETS_NO_PLACE = "Kein Ort auf der Karte für %s: es lebt in einem Dungeon.",
 	PETS_TIP_BEAST = "Klick: der Weg dorthin. Rechtsklick: seine Auswahl.",
+	MOVE_HINT_PAD = "Seine Pfeile nehmen diesen Punkt auf einer anderen Stufe.",
 }

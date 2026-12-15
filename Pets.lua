@@ -467,7 +467,7 @@ local function Create()
 
 	-- Its ranks, and the beasts under each.
 	right = Skin.Table(area, {
-		width = RIGHT_W, rows = 30, rowHeight = ROW, titles = false, padRight = true,
+		width = RIGHT_W, rows = 30, rowHeight = ROW, titles = false, padRight = function(entry) return entry.beast ~= nil end,
 		columns = { { key = "price", width = 170, justify = "RIGHT" } },
 		onClick = function(row, mouse)
 			if row.beast then

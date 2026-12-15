@@ -325,4 +325,5 @@ ns.LOCALES.zhCN = {
 	PETS_CARD_DESC = "它在 Wanderer Bestiary 中的卡片。",
 	PETS_NO_PLACE = "地图上没有 %s 的位置：它生活在副本内。",
 	PETS_TIP_BEAST = "点击：前往的路线。右键：其选项。",
+	MOVE_HINT_PAD = "用它的箭头在其他等级加这一点。",
 }

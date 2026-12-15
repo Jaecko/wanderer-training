@@ -325,4 +325,5 @@ ns.LOCALES.koKR = {
 	PETS_CARD_DESC = "Wanderer Bestiary의 카드를 엽니다.",
 	PETS_NO_PLACE = "%s의 지도 위치가 없습니다. 던전 안에 서식합니다.",
 	PETS_TIP_BEAST = "클릭: 가는 길. 오른쪽 클릭: 선택 메뉴.",
+	MOVE_HINT_PAD = "화살표로 이 포인트를 다른 레벨에 찍습니다.",
 }

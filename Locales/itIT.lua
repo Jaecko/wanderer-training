@@ -325,4 +325,5 @@ ns.LOCALES.itIT = {
 	PETS_CARD_DESC = "La sua scheda in Wanderer Bestiary.",
 	PETS_NO_PLACE = "Nessun luogo sulla mappa per %s: vive dentro un dungeon.",
 	PETS_TIP_BEAST = "Clic: la strada. Clic destro: le sue scelte.",
+	MOVE_HINT_PAD = "Le sue frecce prendono questo punto a un altro livello.",
 }

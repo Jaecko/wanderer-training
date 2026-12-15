@@ -675,6 +675,7 @@ local function Reopen()
 	reopen = Skin.SmallButton(UIParent, L.ADDON, function() ns.UseWandererTrainer() end)
 	reopen:SetFrameStrata("HIGH")
 	reopen:Hide()
+	if Skin.PadLone then Skin.PadLone(reopen) end
 	return reopen
 end
 

@@ -325,4 +325,5 @@ ns.LOCALES.frFR = {
 	PETS_CARD_DESC = "Sa fiche dans Wanderer Bestiary.",
 	PETS_NO_PLACE = "Aucun lieu sur la carte pour %s : elle vit dans un donjon.",
 	PETS_TIP_BEAST = "Clic : le chemin. Clic droit : ses choix.",
+	MOVE_HINT_PAD = "Ses flèches prennent ce point à un autre niveau.",
 }
