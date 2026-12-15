@@ -1,9 +1,9 @@
-# Wanderer Training 1.4.18
+# Wanderer Training 1.4.21
 
+### New
+- Hunters get a page for their pets' abilities: every rank, the beasts that teach it with their level and zone, what your pet already knows and which families can learn it. A click on a beast shows the way there (Wanderer Maps or the game's pin), its card opens in Wanderer Bestiary. Open it beside the trainer pin, from the options or with /wtraining pets.
+
+### Changed
+- Tooltips go through Wanderer: the game's details of items and spells, Wanderer's words after them (needs Wanderer 1.4.163).
 ### Fixed
-- Trainer: a spell replaced by a later one, or whose quest is done, is no longer announced as a quest or a spell to learn.
-- Trainer: the level your class trainer asks for each rank is remembered and preferred to the built-in data.
-- Druid: Claw no longer asks for the Sharpened Claws talent, and its ranks match the trainer's numbers.
-- Druid: Primal Bite rank 2 comes at level 50 and costs 1g 80s; ranks 3 and 4, whose levels are not known, stay out of the list and totals until your trainer shows them.
-- Druid: a cat-only druid no longer counts the higher ranks of Primal Bite.
-- Priest: trainer prices corrected for Cure Disease, Abolish Disease, Levitate and Fear Ward.
+- Needs Wanderer 1.4.171: an older Wanderer is told instead of tooltips that silently go missing.
