@@ -179,7 +179,7 @@ end
 function ns.Init()
 	if not (W and W.RegisterExtension) then return end
 	-- (built on Wanderer's API 15: an older Wanderer is only asked to update, nothing of it is called)
-	if (W.API or 1) < 15 then return W.Print(L.NEEDS_WANDERER) end
+	if (W.API or 1) < 28 then return W.Print(L.NEEDS_WANDERER) end
 	refresh = U.Debounce(0.2, Refresh)
 	redraw = U.Debounce(0.2, function() ns.Draw(true) end)
 	W.RegisterExtension({
