@@ -56,33 +56,36 @@ end
 
 local function Window()
 	if window then return window end
-	window = Skin.CreateWindow("WandererTrainingWindow", "MEDIUM")
-	Skin.Sounds(window, Skin.SOUNDS.open, Skin.SOUNDS.close)
-	Skin.Dress(window, { "CENTER", UIParent, "CENTER", 0, 20 }, "trainingPos")
-	-- (the heading: "Wanderer", the window's name as the menu says it, then quietly what your trainers have for you)
-	local _, title, margin = ns.Header(window, L.TITLE)
+	local margin = Skin.Margin() + 8
 	-- (the game look: the name in the game's bar, these words on the line of the cog, the page right under it)
-	local game = Skin.GameWindows and Skin.GameWindows()
-	local top = game and GAME_TOP or (margin + 40)
-	window:SetSize(960, 720 - (margin + 40 - top))
-	local sub = Skin.Text(window, "GameFontHighlightSmall", "muted")
-	if game then sub:SetPoint("LEFT", window, "TOPLEFT", margin, -14)
-	else sub:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 10, 1) end
-	sub:SetText(L.HEADING)
-	-- (the heading's "?": what this page is)
-	if Skin.Help then Skin.Help(window, L.BOOK_HELP, "HEADING") end
-	window.content = CreateFrame("Frame", nil, window)
-	window.content:SetPoint("TOPLEFT", window, "TOPLEFT", margin, -top)
-	window.content:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -margin, margin)
-	window:HookScript("OnShow", function(self)
-		self:SetScale(Skin.FitScale(self))
-		ns.PlacePage(self.content)
-		if launcher then launcher.active:Show() launcher.normal:Hide() end
-	end)
-	window:HookScript("OnHide", function()
-		if launcher then launcher.active:Hide() launcher.normal:Show() end
-	end)
-	Skin.Get(window):Layout()
+	local top = (Skin.GameWindows and Skin.GameWindows()) and GAME_TOP or (margin + 44)
+	window = Skin.Window({ name = "WandererTrainingWindow", title = L.TITLE, settings = "ext:training", help = L.BOOK_HELP,
+		point = { "CENTER", UIParent, "CENTER", 0, 20 }, save = "trainingPos",
+		key = "training", width = 960, height = 764 - (margin + 44 - top), minWidth = 760, minHeight = 520, maxWidth = 1240, maxHeight = 840,
+		Build = function(self)
+			-- (the heading: "Wanderer", the window's name as the menu says it, then quietly what your trainers have for you)
+			self.sub = Skin.Text(self, "GameFontHighlightSmall", "muted")
+			self.sub:SetText(L.HEADING)
+			self.content = CreateFrame("Frame", nil, self)
+			self:HookScript("OnShow", function()
+				if launcher then launcher.active:Show() launcher.normal:Hide() end
+			end)
+			self:HookScript("OnHide", function()
+				if launcher then launcher.active:Hide() launcher.normal:Show() end
+			end)
+		end,
+		Layout = function(self, width, height)
+			local game = Skin.GameWindows and Skin.GameWindows()
+			local spare = game and GAME_TOP or self.bodyTop
+			self.sub:ClearAllPoints()
+			if game then self.sub:SetPoint("LEFT", self, "TOPLEFT", self.margin, -14)
+			else self.sub:SetPoint("BOTTOMLEFT", self.title, "BOTTOMRIGHT", 10, 1) end
+			self.content:ClearAllPoints()
+			self.content:SetPoint("TOPLEFT", self, "TOPLEFT", self.margin, -spare)
+			self.content:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -self.margin, self.margin)
+			ns.PlacePage(self.content, width - 2 * self.margin, height - spare - self.margin)
+		end,
+		Refresh = function() ns.Draw() end })
 	return window
 end
 
@@ -150,9 +153,7 @@ end
 -- (always the window: nothing of the game's to open, so it comes in a fight too)
 function ns.Open()
 	if not ns.class then return end
-	local made = Window()
-	if made:IsShown() then return Skin.Front and Skin.Front(made) end
-	made:Show()
+	Window():Open()
 end
 
 function ns.Toggle()
@@ -179,7 +180,7 @@ end
 function ns.Init()
 	if not (W and W.RegisterExtension) then return end
 	-- (built on Wanderer's API 15: an older Wanderer is only asked to update, nothing of it is called)
-	if (W.API or 1) < 28 then return W.Print(L.NEEDS_WANDERER) end
+	if (W.API or 1) < 31 then return W.Print(L.NEEDS_WANDERER) end
 	refresh = U.Debounce(0.2, Refresh)
 	redraw = U.Debounce(0.2, function() ns.Draw(true) end)
 	W.RegisterExtension({

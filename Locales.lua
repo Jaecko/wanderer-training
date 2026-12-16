@@ -277,7 +277,6 @@ local LOCALES = {
 		RANKS_AUTO = "New ranks go on your bars by themselves",
 		RANKS_AUTO_DESC = "When you learn a new rank, the buttons holding an older one take it (never in a fight, Shift lets it pass, one click undoes it). A lower rank you put on a bar yourself stays there.",
 		RANKS_AUTO_UNDO = "Click: undo",
-		RANKS_KEPT_SAID = "Training keeps %s (%s) on your bars. To give it back to the updates: right click on Update, in Training's window.",
 		RANKS_TAKE = "Take this rank",
 		RANKS_TAKE_DESC = "In your hand, to put on a bar: it stays there at this rank.",
 		BOOK_HELP = "What your trainers have for you: what you can learn now and its cost, what comes at the next levels, the weapons a master teaches.\nA click on a spell pins the closest master on your map; right click (or a controller's top button): its choices.",
@@ -291,7 +290,6 @@ local LOCALES = {
 		RANKS_HINT_PAD = "Bottom button: the best rank you know on these buttons (never during a fight). Top button: keep a rank on purpose.",
 		CALC_HELP_PAD = "Over each talent: its place in your plan (#12), the ranks your plan gives it (in blue), a tick once taken, a blue frame on the next one.\nSimulate: your own planner opens, in its own window: one more point with the bottom button, one less with the top one; nothing is spent, the game's talents stay as they are.\nNothing is calculated in a fight.",
 		RANKS_FORGET_DESC_PAD = "The ranks you kept on purpose (the top button on Update) are offered for an update again, for this character.",
-		RANKS_KEPT_SAID_PAD = "Training keeps %s (%s) on your bars. To give it back to the updates: the top button on Update, in Training's window.",
 		MOVE_UP = "Earlier: one level sooner",
 		MOVE_DOWN = "Later: one level later",
 		MOVE_HINT = "Drag to take this point at another level, or use its arrows.",
@@ -330,6 +328,8 @@ local LOCALES = {
 		PETS_NO_PLACE = "No place on the map for %s: it lives inside a dungeon.",
 		PETS_TIP_BEAST = "Click: the way there. Right click: its choices.",
 		MOVE_HINT_PAD = "Its arrows take this point at another level.",
+		RANKS_KEPT_TITLE = "Rank kept on your bars",
+		RANKS_KEPT_LET = "Click: let the updates replace it again",
 	},
 }
 ns.LOCALES = LOCALES

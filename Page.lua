@@ -19,12 +19,25 @@ local ItemClick = U and rawget(U, "ItemClick") or function(link)
 end
 ns.ItemClick = ItemClick -- (the trainers' window too)
 
-local WIDTH, HEIGHT = 880, 620
-local LEFT = 500 -- the list
-local RIGHT_X, RIGHT = 548, 332 -- the right column
+local PAGE_HEIGHT = 620 -- (the page's height at first)
+local RIGHT_LEAST, RIGHT_MOST, RIGHT_SHARE = 300, 460, 0.377 -- the right column: a share of the page, between two bounds (332 of 880)
+local GAP = 36 -- between the list and the right column
+local BAR_ROOM = 12 -- the right column's scroll bar, at the page's edge
+local LEAST_LIST = 260 -- the list, at the least
+local rightWidth = 332 -- (its width now)
 -- (the kit's row: the list fits the page; read as it is, an older Wanderer has none)
 local ROW = (Skin and rawget(Skin, "ROW") or { normal = 34 }).normal
-local TILE, TILE_GAP, TILE_ROW = 32, 8, 50 -- a weapon's tile, the room between two, a row with its price
+-- (a row as tall as its two lines of words need, larger words included)
+function ns.RowHeight()
+	-- (what larger words add to a line of the name; the chip keeps its own height)
+	local more = Skin.LineHeight(Skin.FontFor("GameTooltipText")) - Skin.LineHeight("GameTooltipText")
+	return ROW + 4 + 3 * math.max(0, more)
+end
+local TILE, TILE_GAP, TILE_ROOM = 32, 8, 50 -- a weapon's tile, the room between two, a row with its price
+-- (a row of tiles: larger words make their price taller)
+local function TileRow()
+	return TILE_ROOM + math.max(0, Skin.LineHeight(Skin.FontFor("GameFontNormalSmall")) - Skin.LineHeight("GameFontNormalSmall"))
+end
 local WAY = 30 -- a way's icon
 local RANKS_ROOM = 44 -- the line of the old ranks, under the list
 local SEARCH_ROOM = 34 -- the field to look for a spell, over the list
@@ -349,14 +362,8 @@ local function Dress(line)
 	line.header:ClearAllPoints()
 	line.header:SetPoint("BOTTOMLEFT", line, "BOTTOMLEFT", 4, 8)
 	line.sum = Skin.Text(line, "GameFontNormal", "text")
-	-- (its right edge on the prices' own: one column of sums down the page)
-	local price = line.cells and line.cells.price
-	if price then
-		line.sum:SetPoint("BOTTOM", line, "BOTTOM", 0, 9)
-		line.sum:SetPoint("RIGHT", price, "RIGHT", 0, 0)
-	else
-		line.sum:SetPoint("BOTTOMRIGHT", line, "BOTTOMRIGHT", -16, 9)
-	end
+	-- (its right edge on the prices' own, the row's: one column of sums down the page)
+	line.sum:SetPoint("BOTTOMRIGHT", line, "BOTTOMRIGHT", line.cells and line.cells.price and 0 or -16, 9)
 	line.rule = Rule(line)
 	line.rule:SetPoint("BOTTOMLEFT", line, "BOTTOMLEFT", 4, 2)
 	line.rule:SetPoint("BOTTOMRIGHT", line, "BOTTOMRIGHT", -14, 2)
@@ -409,15 +416,11 @@ local GRID_ROW = 8
 function ns.WaysGrid(parent, width, size)
 	local grid = CreateFrame("Frame", nil, parent)
 	local ways = ns.Ways()
-	local cell = math.floor(width / 2)
 	local rowsCount = math.ceil(#ways / 2)
 	grid.height = rowsCount > 0 and rowsCount * (size + GRID_ROW) - GRID_ROW or 0
-	grid:SetSize(width, math.max(1, grid.height))
 	grid.buttons = {}
-	for index, way in ipairs(ways) do
+	for _, way in ipairs(ways) do
 		local button = CreateFrame("Button", nil, grid)
-		button:SetSize(cell - 6, size)
-		button:SetPoint("TOPLEFT", grid, "TOPLEFT", ((index - 1) % 2) * cell, -math.floor((index - 1) / 2) * (size + GRID_ROW))
 		button.way = way
 		button.icon = Skin.Icon(button, size)
 		button.icon:SetPoint("LEFT")
@@ -434,8 +437,6 @@ function ns.WaysGrid(parent, width, size)
 		button.label:SetJustifyH("LEFT")
 		local label = way.scale and L["UPGRADE_SCALE_" .. way.scale] or L["BRANCH_" .. way.branch]
 		button.label:SetText((label:gsub("^%l", string.upper)))
-		-- (a name still too long for its room: a size smaller, rather than cut)
-		if U.Measure(button.label, "GetStringWidth", 0) > cell - size - 15 then button.label:SetFontObject(Skin.FontFor("GameFontNormalSmall")) end
 		button:SetScript("OnClick", function()
 			Skin.Play("click")
 			ns.ToggleWay(way.key)
@@ -443,6 +444,19 @@ function ns.WaysGrid(parent, width, size)
 		Skin.Tooltip(button, function() return ns.WayName(way) .. "\n\n" .. L.WAYS_DESC end)
 		grid.buttons[#grid.buttons + 1] = button
 	end
+	-- Its width given (again): two columns sharing it, a name too long for its room a size smaller, rather than cut.
+	function grid:Resize(wide)
+		local cell = math.floor(wide / 2)
+		self:SetSize(wide, math.max(1, self.height))
+		for index, button in ipairs(self.buttons) do
+			button:SetSize(cell - 6, size)
+			button:ClearAllPoints()
+			button:SetPoint("TOPLEFT", self, "TOPLEFT", ((index - 1) % 2) * cell, -math.floor((index - 1) / 2) * (size + GRID_ROW))
+			button.label:SetFontObject(Skin.FontFor("GameFontNormal"))
+			if U.Measure(button.label, "GetStringWidth", 0) > cell - size - 15 then button.label:SetFontObject(Skin.FontFor("GameFontNormalSmall")) end
+		end
+	end
+	grid:Resize(width)
 	function grid:Draw(onColor, offColor)
 		local chosen = ns.Chosen()
 		for _, button in ipairs(self.buttons) do
@@ -507,9 +521,15 @@ local function DrawSums()
 	view.goal.count:SetText(count)
 	local goal = model.next and nextPrice or sums.all.price
 	local share = goal > 0 and math.min(1, money / goal) or 1
-	view.moneyBar:SetWidth(math.max(1, (RIGHT - 2) * share))
+	view.moneyBar:SetWidth(math.max(1, (rightWidth - 2) * share))
 	local tone = share >= 1 and Skin.COLORS.good or Skin.COLORS.warn
 	view.moneyBar:SetColorTexture(tone[1], tone[2], tone[3], 0.9)
+	-- (a line as tall as its two lines of words need: larger words and long languages never run into the next one)
+	for _, line in ipairs({ view.sumNow, view.sumNext, view.sumAll, view.goal }) do
+		local need = 5 + U.Measure(line.caption, "GetStringHeight", 14) + 4 + U.Measure(line.count, "GetStringHeight", 12) + 1
+		line.wideHeight = math.max(40, math.ceil(need))
+		line:SetHeight(line.wideHeight)
+	end
 end
 
 -- A weapon's tile: its icon edged by where it stands (green: to learn now; gold: a later level; faded: learned
@@ -519,7 +539,7 @@ local function Tile(index)
 	view.tiles = view.tiles or {}
 	if view.tiles[index] then return view.tiles[index] end
 	local tile = CreateFrame("Button", nil, view.weapons)
-	tile:SetSize(TILE, TILE_ROW - TILE_GAP)
+	tile:SetSize(TILE, TileRow() - TILE_GAP)
 	tile.icon = Skin.Icon(tile, TILE)
 	tile.icon:SetPoint("TOP")
 	tile.price = Skin.Text(tile, "GameFontNormalSmall", "text")
@@ -572,7 +592,7 @@ local function DrawWeapons()
 	local weapons = {}
 	for _, entry in ipairs(model.entries) do if entry.kind == "weapon" then weapons[#weapons + 1] = entry end end
 	table.sort(weapons, function(a, b) return (a.order or 0) < (b.order or 0) end)
-	local perRow = math.floor((RIGHT + TILE_GAP) / (TILE + TILE_GAP))
+	local perRow = math.floor((rightWidth + TILE_GAP) / (TILE + TILE_GAP))
 	for index, entry in ipairs(weapons) do
 		local tile = Tile(index)
 		tile.entry = entry
@@ -585,11 +605,11 @@ local function DrawWeapons()
 		tile.price:SetText(entry.status == "known" and "" or Coins(entry.price))
 		tile:ClearAllPoints()
 		local column, line = (index - 1) % perRow, math.floor((index - 1) / perRow)
-		tile:SetPoint("TOPLEFT", view.weapons, "TOPLEFT", column * (TILE + TILE_GAP), -line * TILE_ROW)
+		tile:SetPoint("TOPLEFT", view.weapons, "TOPLEFT", column * (TILE + TILE_GAP), -line * TileRow())
 		tile:Show()
 	end
 	for index = #weapons + 1, #(view.tiles or {}) do view.tiles[index]:Hide() end
-	view.weapons:SetHeight(math.max(1, math.ceil(#weapons / perRow) * TILE_ROW - TILE_GAP))
+	view.weapons:SetHeight(math.max(1, math.ceil(#weapons / perRow) * TileRow() - TILE_GAP))
 	view.weaponsTitle:SetShown(weapons[1] ~= nil)
 	-- (their own sum beside their title)
 	local sum = model.sums.weapons
@@ -604,26 +624,35 @@ local function DrawWeapons()
 	end
 	view.tomes:SetShown(left > 0)
 	view.tomes.text:SetText(left > 0 and (Ink(L.SECTION_TOMES .. "   " .. tomes, ink.title) .. "   " .. Coins(price)) or "")
-	view.tomes:SetSize(math.min(RIGHT, U.Measure(view.tomes.text, "GetStringWidth", 0) + 4), 16)
-	-- The foot (what is learned, the pin): at the column's bottom; a column grown long (many weapons, a money
-	-- sentence on two lines) keeps them under its last line instead of over it.
+	view.tomes:SetSize(math.min(rightWidth, U.Measure(view.tomes.text, "GetStringWidth", 0) + 4), 16)
+	-- The foot (what is learned, the pin, a hunter's pets): at the column's bottom; a column grown long (many weapons,
+	-- a money sentence on two lines, a short window) keeps them under its last line and scrolls instead of being cut.
+	-- The pets' button beside the pin when both fit the column's width, else under it.
 	local last = view.tomes:IsShown() and view.tomes or view.weapons
-	local bottom, floor = last:GetBottom(), view.right:GetBottom()
-	local foot = (view.known:GetHeight() or 20) + 8 + (view.pin:GetHeight() or 26) + 4
+	local top, bottom = view.right:GetTop(), last:GetBottom()
+	local stacked = ns.class == "HUNTER" and not view.petsSide
+	local foot = (view.known:GetHeight() or 20) + 8 + (view.pin:GetHeight() or 26) + 4 + (stacked and (view.pets:GetHeight() or 26) + 8 or 0)
+	local room = view.pageHeight or PAGE_HEIGHT
+	local need = (top and bottom) and math.ceil(top - bottom + 12 + foot) or 0
 	view.known:ClearAllPoints()
 	view.pin:ClearAllPoints()
-	if bottom and floor and bottom - 12 < floor + foot then
+	view.pets:ClearAllPoints()
+	if need > room then
 		view.known:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -12)
 		view.pin:SetPoint("TOPLEFT", view.known, "BOTTOMLEFT", 0, -8)
 	else
-		view.pin:SetPoint("BOTTOMLEFT", view.right, "BOTTOMLEFT", 0, 4)
+		view.pin:SetPoint("BOTTOMLEFT", view.right, "BOTTOMLEFT", 0, 4 + (stacked and (view.pets:GetHeight() or 26) + 8 or 0))
 		view.known:SetPoint("BOTTOMLEFT", view.pin, "TOPLEFT", 0, 8)
 	end
+	if stacked then view.pets:SetPoint("TOPLEFT", view.pin, "BOTTOMLEFT", 0, -8)
+	else view.pets:SetPoint("LEFT", view.pin, "RIGHT", 8, 0) end
+	view.right:SetHeight(math.max(room, need))
+	view.scrollTo(view.offset or 0)
 end
 
 -- The old ranks on your bars: a line under the list (the list a little shorter while it shows), its button.
 local function FitList()
-	list:Fit((view.listHeight or HEIGHT) - SEARCH_ROOM - (view.ranks:IsShown() and RANKS_ROOM or 0))
+	list:Resize(nil, (view.pageHeight or PAGE_HEIGHT) - SEARCH_ROOM - (view.ranks:IsShown() and RANKS_ROOM or 0))
 	view.ranks:SetWidth(list:GetWidth())
 end
 
@@ -656,6 +685,15 @@ end
 
 -- Built once ----------------------------------------------------------------------------------------------------
 
+-- What is as wide as the right column (given its width again when the page changes size).
+local wide = {}
+local function Wide(frame, height)
+	wide[#wide + 1] = frame
+	frame.wideHeight = height
+	if height then frame:SetSize(rightWidth, height) else frame:SetWidth(rightWidth) end
+	return frame
+end
+
 -- A small title of the right column, in the book's lettering, a rule under it.
 local function Title(parent, text)
 	local title = parent:CreateFontString(nil, "OVERLAY")
@@ -664,7 +702,7 @@ local function Title(parent, text)
 	Paint(title, ink.title)
 	local rule = Rule(parent)
 	rule:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
-	rule:SetWidth(RIGHT)
+	Wide(rule)
 	Tint(rule)
 	return title, rule
 end
@@ -672,7 +710,7 @@ end
 -- A line of the ledger: its caption and count on the left, its sum on the right, a rule under it.
 local function Ledger(parent, anchor, gap)
 	local line = CreateFrame("Frame", nil, parent)
-	line:SetSize(RIGHT, 40)
+	Wide(line, 40)
 	line:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -(gap or 0))
 	line:EnableMouse(true)
 	line.caption = Skin.Text(line, "GameFontNormal", "text")
@@ -687,7 +725,7 @@ local function Ledger(parent, anchor, gap)
 	if line.count.SetWordWrap then line.count:SetWordWrap(false) end
 	local rule = Rule(line)
 	rule:SetPoint("BOTTOMLEFT", line, "BOTTOMLEFT", 0, 0)
-	rule:SetWidth(RIGHT)
+	rule:SetPoint("BOTTOMRIGHT", line, "BOTTOMRIGHT", 0, 0)
 	Tint(rule)
 	return line
 end
@@ -704,11 +742,11 @@ end
 function ns.BuildPage()
 	if page then return page end
 	page = CreateFrame("Frame", "WandererTrainingPage", UIParent)
-	page:SetSize(WIDTH, HEIGHT)
+	page:SetSize(880, PAGE_HEIGHT)
 	page:Hide()
 	-- On the left: everything, in sections.
 	list = Skin.Table(page, {
-		width = LEFT, rows = 30, rowHeight = ROW, titles = false, padRight = true,
+		width = 500, rows = 30, most = 70, rowHeight = ns.RowHeight(), titles = false, padRight = true,
 		columns = { { key = "price", width = 80 } },
 		onClick = function(row, mouse)
 			-- (Shift: the spell linked in the chat, as in the game's spellbook)
@@ -718,7 +756,7 @@ function ns.BuildPage()
 		onDraw = DrawList,
 	})
 	list:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -SEARCH_ROOM)
-	list:Fit(HEIGHT - SEARCH_ROOM)
+	list:Fit(PAGE_HEIGHT - SEARCH_ROOM)
 	list.empty:SetText(L.EMPTY)
 	-- Over it, the field to look for a spell.
 	view.search = ns.SearchField(page, function(folded)
@@ -732,25 +770,44 @@ function ns.BuildPage()
 		if ns.ShowFound(rows, list, query, function(row) return row.entry and row.entry.name end) then DrawList() end
 	end)
 	view.search:SetPoint("TOPLEFT", page, "TOPLEFT", 4, -2)
-	-- On the right (held to the page's right side and its whole height: the page takes the room its host gives;
-	-- the window's heading says what the page is).
-	local right = CreateFrame("Frame", nil, page)
-	right:SetWidth(RIGHT)
+	-- On the right (held to the page's right side and its whole height: the page takes the room its host gives; the
+	-- window's heading says what the page is). Short of height, it scrolls (the wheel, a bar beside it).
+	view.scroll = CreateFrame("ScrollFrame", nil, page)
+	view.scroll:SetPoint("TOPRIGHT", page, "TOPRIGHT", -BAR_ROOM, 0)
+	view.scroll:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -BAR_ROOM, 0)
+	view.scroll:EnableMouseWheel(true)
+	wide[#wide + 1] = view.scroll
+	view.scroll:SetWidth(rightWidth)
+	local right = CreateFrame("Frame", nil, view.scroll)
+	view.scroll:SetScrollChild(right)
+	wide[#wide + 1] = right
+	right:SetSize(rightWidth, PAGE_HEIGHT)
 	view.right = right
+	view.offset = 0
+	function view.scrollTo(offset)
+		local most = math.max(0, (right:GetHeight() or 0) - (view.pageHeight or PAGE_HEIGHT))
+		view.offset = math.max(0, math.min(most, math.floor(offset + 0.5)))
+		view.scroll:SetVerticalScroll(view.offset)
+		view.bar:Set(right:GetHeight() or 0, view.pageHeight or PAGE_HEIGHT, view.offset)
+	end
+	view.bar = Skin.ScrollBar(page, function(offset) view.scrollTo(offset) end)
+	view.bar:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, 0)
+	view.bar:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
+	view.scroll:SetScript("OnMouseWheel", function(_, delta) view.scrollTo(view.offset - delta * 40) end)
 	-- What you play: the icons of your talent trees.
 	local waysTitle, waysRule = Title(right, L.WAYS)
 	waysTitle:SetPoint("TOPLEFT", right, "TOPLEFT", 0, -6)
-	view.ways = ns.WaysGrid(right, RIGHT, WAY)
+	view.ways = ns.WaysGrid(right, rightWidth, WAY)
 	view.ways:SetPoint("TOPLEFT", waysRule, "BOTTOMLEFT", 0, -14)
 	view.waysHint = Skin.Text(right, "GameFontNormalSmall", "soft")
 	view.waysHint:SetPoint("TOPLEFT", view.ways, "BOTTOMLEFT", 0, -10)
-	view.waysHint:SetWidth(RIGHT)
+	Wide(view.waysHint)
 	view.waysHint:SetJustifyH("LEFT")
 	view.waysHint:SetText(L.WAYS_NONE)
 	-- Beside the title: your talents planned (their window), the next one when there is a plan.
 	view.plan = CreateFrame("Button", nil, right)
 	view.plan:SetHeight(16)
-	view.plan:SetPoint("BOTTOMRIGHT", waysTitle, "BOTTOMLEFT", RIGHT, 0)
+	view.plan:SetPoint("BOTTOMRIGHT", waysRule, "TOPRIGHT", 0, 4)
 	view.plan.text = Skin.Text(view.plan, "GameFontNormalSmall", "gold")
 	view.plan.text:SetPoint("RIGHT")
 	view.plan:SetScript("OnClick", function() ns.ToggleTalents() end)
@@ -772,28 +829,28 @@ function ns.BuildPage()
 	view.goal:SetScript("OnMouseUp", function(self) ns.GoalMenu(self) end)
 	Skin.Tooltip(view.goal, function() return ns.GoalTooltip() end)
 	-- Your gold against them.
-	local goldTitle = Title(right, L.YOUR_GOLD)
+	local goldTitle, goldRule = Title(right, L.YOUR_GOLD)
 	goldTitle:SetPoint("TOPLEFT", view.goal, "BOTTOMLEFT", 0, -18)
 	view.gold = Skin.Text(right, "GameFontNormal", "text")
-	view.gold:SetPoint("BOTTOMRIGHT", goldTitle, "BOTTOMLEFT", RIGHT, 0)
+	view.gold:SetPoint("BOTTOMRIGHT", goldRule, "TOPRIGHT", 0, 4)
 	view.track = right:CreateTexture(nil, "BORDER")
 	view.track:SetPoint("TOPLEFT", goldTitle, "BOTTOMLEFT", 0, -10)
-	view.track:SetSize(RIGHT, 5)
+	Wide(view.track, 5)
 	view.track:SetColorTexture(ink.track[1], ink.track[2], ink.track[3], ink.track[4])
 	view.moneyBar = right:CreateTexture(nil, "ARTWORK")
 	view.moneyBar:SetPoint("LEFT", view.track, "LEFT")
 	view.moneyBar:SetHeight(5)
 	view.money = Skin.Text(right, "GameFontNormalSmall", "soft")
 	view.money:SetPoint("TOPLEFT", view.track, "BOTTOMLEFT", 0, -8)
-	view.money:SetWidth(RIGHT)
+	Wide(view.money)
 	view.money:SetJustifyH("LEFT")
 	-- Your other characters, in one line: a click opens Wanderer's window of them.
 	view.others = CreateFrame("Button", nil, right)
 	view.others:SetPoint("TOPLEFT", view.money, "BOTTOMLEFT", 0, -8)
-	view.others:SetSize(RIGHT, 16)
+	Wide(view.others, 16)
 	view.others.text = Skin.Text(view.others, "GameFontNormalSmall", "soft")
 	view.others.text:SetPoint("LEFT")
-	view.others.text:SetWidth(RIGHT)
+	Wide(view.others.text)
 	view.others.text:SetJustifyH("LEFT")
 	if view.others.text.SetWordWrap then view.others.text:SetWordWrap(false) end
 	view.others:SetScript("OnClick", function() if W.ToggleCharacters then W.ToggleCharacters() end end)
@@ -803,10 +860,10 @@ function ns.BuildPage()
 	view.weaponsTitle, weaponsRule = Title(right, L.SECTION_WEAPONS)
 	view.weaponsTitle:SetPoint("TOPLEFT", view.money, "BOTTOMLEFT", 0, -20)
 	view.weaponsSum = Skin.Text(right, "GameFontNormal", "text")
-	view.weaponsSum:SetPoint("BOTTOMRIGHT", view.weaponsTitle, "BOTTOMLEFT", RIGHT, 0)
+	view.weaponsSum:SetPoint("BOTTOMRIGHT", weaponsRule, "TOPRIGHT", 0, 4)
 	view.weapons = CreateFrame("Frame", nil, right)
 	view.weapons:SetPoint("TOPLEFT", weaponsRule, "BOTTOMLEFT", 0, -10)
-	view.weapons:SetSize(RIGHT, 1)
+	Wide(view.weapons, 1)
 	view.tomes = CreateFrame("Button", nil, right)
 	view.tomes:SetPoint("TOPLEFT", view.weapons, "BOTTOMLEFT", 0, -8)
 	view.tomes.text = Skin.Text(view.tomes, "GameFontNormalSmall", "text")
@@ -827,14 +884,12 @@ function ns.BuildPage()
 	view.known:SetPoint("BOTTOMLEFT", view.pin, "TOPLEFT", 0, 8)
 	-- Beside it, for a hunter: the abilities of its pets (Pets.lua).
 	view.pets = PageButton(right, L.PETS_OPEN, 140, 26, function() if ns.TogglePets then ns.TogglePets() end end, L.PETS_OPEN_DESC)
-	-- (as wide as its words, never past the column)
-	view.pets:SetWidth(math.min(RIGHT - view.pin:GetWidth() - 8, math.max(110, (view.pets:GetFontString() and U.Measure(view.pets:GetFontString(), "GetStringWidth", 0) or 0) + 30)))
-	view.pets:SetPoint("LEFT", view.pin, "RIGHT", 8, 0)
+
 	view.pets:Hide()
 	-- Under the list: the old ranks on your bars, when there are some (a right click: a rank kept on purpose).
 	view.ranks = CreateFrame("Button", nil, page)
 	view.ranks:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 0)
-	view.ranks:SetSize(LEFT, RANKS_ROOM - 8)
+	view.ranks:SetSize(500, RANKS_ROOM - 8)
 	view.ranks:RegisterForClicks("RightButtonUp") -- (the controller's bottom button opens it too)
 	view.ranks:SetScript("OnClick", function(self) ns.RanksMenu(self) end)
 	Skin.Tooltip(view.ranks, function() return ns.RanksTooltip() end)
@@ -877,27 +932,42 @@ function ns.TomesMenu(owner)
 	return Skin.ActionCard(owner, { title = L.SECTION_TOMES, rows = actions, foot = L.TOMES_HINT, width = 280 })
 end
 
--- The page in its window, as drawn (the window is scaled already).
-function ns.PlacePage(host)
+-- The page in its window's room (laid at once, at each change of size): the list takes what the right column leaves, its
+-- rows as many as the height holds; the right column is a share of the width, between two bounds.
+function ns.PlacePage(host, hostWidth, hostHeight)
 	ns.BuildPage()
-	page:SetParent(host)
-	page:ClearAllPoints()
-	page:SetPoint("CENTER", host, "CENTER", 0, 0)
-	local width, height = (host:GetWidth() or 0) - 20, (host:GetHeight() or 0) - 12
-	local pageWidth = width > 0 and math.min(WIDTH, width) or WIDTH
-	local pageHeight = math.max(HEIGHT, height > 0 and height or HEIGHT)
-	page:SetScale(1)
+	if page:GetParent() ~= host then
+		page:SetParent(host)
+		page:ClearAllPoints()
+		page:SetPoint("CENTER", host, "CENTER", 0, 0)
+		page:SetFrameLevel(host:GetFrameLevel() + 5)
+		page:SetScale(1)
+	end
+	local width, height = (hostWidth or host:GetWidth() or 0) - 20, (hostHeight or host:GetHeight() or 0) - 12
+	local pageWidth, pageHeight = width > 0 and width or 880, math.max(1, height > 0 and height or PAGE_HEIGHT)
 	page:SetSize(pageWidth, pageHeight)
-	local right = view.right
-	right:ClearAllPoints()
-	list:SetWidth(pageWidth - (RIGHT_X - LEFT) - RIGHT)
-	right:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, 0)
-	right:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
-	view.listHeight = pageHeight
+	local before = rightWidth
+	rightWidth = math.max(RIGHT_LEAST, math.min(RIGHT_MOST, math.floor(pageWidth * RIGHT_SHARE + 0.5)))
+	if rightWidth ~= before then
+		for _, frame in ipairs(wide) do
+			if frame.wideHeight then frame:SetSize(rightWidth, frame.wideHeight) else frame:SetWidth(rightWidth) end
+		end
+		view.ways:Resize(rightWidth)
+	end
+	-- (the buttons as wide as their words, never past the column; the pets' beside the pin when both fit, else under it)
+	local function Wish(button, least)
+		local font = button:GetFontString()
+		return math.max(least, (font and U.Measure(font, "GetStringWidth", 0) or 0) + 30)
+	end
+	view.pin:SetWidth(math.min(rightWidth, Wish(view.pin, 160)))
+	local petsWish = Wish(view.pets, 110)
+	view.petsSide = view.pin:GetWidth() + 8 + petsWish <= rightWidth
+	view.pets:SetWidth(math.min(rightWidth, petsWish))
+	list:Resize(math.max(LEAST_LIST, pageWidth - GAP - BAR_ROOM - rightWidth))
+	view.pageHeight = pageHeight
 	FitList()
-	page:SetFrameLevel(host:GetFrameLevel() + 5)
 	-- (shown for the first time, it draws itself)
-	if page:IsShown() then ns.Draw() else page:Show() end
+	if page:IsShown() then ns.Draw(true) else page:Show() end
 end
 
 -- A goal of your own ------------------------------------------------------------------------------------------------

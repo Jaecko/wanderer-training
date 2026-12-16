@@ -16,10 +16,9 @@ local ItemClick = ns.ItemClick
 
 local WIDTH, HEIGHT = 900, 600
 local GAME_RULE = 30 -- (the game look: the rule right under the line of the cog)
-local LIST = 520 -- the list's width
+local LIST = 520 -- the list's width at first
+local RIGHT_LEAST, RIGHT_MOST, RIGHT_SHARE = 280, 440, 0.353 -- the right column: a share of the width, between two bounds
 local GAP = 30
--- (the kit's row: the list fits the window; read as it is, an older Wanderer has none)
-local ROW = (Skin and rawget(Skin, "ROW") or { normal = 34 }).normal
 local SEARCH_ROOM = 34 -- the field to look for a spell, over the list
 local WAY = 30
 
@@ -536,120 +535,137 @@ end
 
 -- Built once ----------------------------------------------------------------------------------------------------
 
+-- The right column is a share of the width, between two bounds; each piece in it is as wide as it.
+local function FitWidths(width)
+	view.ways:Resize(width)
+	view.learn:SetWidth(width)
+	view.cost:SetWidth(width)
+	view.note:SetWidth(width)
+	view.nextLevel:SetWidth(width)
+	view.learned:SetWidth(width)
+	view.ranks:SetWidth(width)
+end
+
 local function Create()
-	window = Skin.CreateWindow("WandererTrainingTrainer", "MEDIUM")
-	Skin.Sounds(window, Skin.SOUNDS.open, Skin.SOUNDS.close)
-	Skin.Dress(window, { "TOPLEFT", UIParent, "TOPLEFT", 24, -110 }, "trainingTrainerPos")
-	local _, title, margin = ns.Header(window, L.TRAINER_TITLE, 10, "GameFontNormalLarge")
+	local margin = Skin.Margin() + 10
+	local gameLook = Skin.GameWindows and Skin.GameWindows()
 	-- (the game look: the name in the game's bar, the money and the game's window on the line of the cog, the rule
 	-- right under it; the window as much less tall)
-	local gameLook = Skin.GameWindows and Skin.GameWindows()
 	local ruleTop = gameLook and GAME_RULE or (margin + 50)
-	window:SetSize(WIDTH, HEIGHT - (margin + 50 - ruleTop))
-	-- (the heading's "?": what this window offers at the trainer)
-	if Skin.Help then Skin.Help(window, L.TRAINER_HELP, "HEADING") end
-	view.title = title
-	-- Your money, and the game's own window, on the right (the cross after them).
-	local game = Skin.SmallButton(window, L.GAME_WINDOW, function() ns.UseGameTrainer() end, L.GAME_WINDOW_DESC)
-	if gameLook and window.help then game:SetPoint("RIGHT", window.help, "LEFT", -8, 0)
-	elseif gameLook then game:SetPoint("TOPRIGHT", window, "TOPRIGHT", -54, -3)
-	else game:SetPoint("TOPRIGHT", window, "TOPRIGHT", -(margin + 26), -margin + 2) end
-	view.money = Skin.Text(window, "GameTooltipText", "soft")
-	view.money:SetPoint("RIGHT", game, "LEFT", -18, 0)
-	local rule = Skin.Rule(window)
-	-- (the game look: the game's own divider)
-	if gameLook then Skin.GameAtlas(rule, "Options_HorizontalDivider") end
-	rule:SetPoint("TOPLEFT", window, "TOPLEFT", margin, -ruleTop)
-	rule:SetPoint("RIGHT", window, "RIGHT", -margin, 0)
-	-- On the left, everything the trainer teaches.
-	list = Skin.Table(window, {
-		width = LIST, rows = 14, rowHeight = ROW, titles = false, padRight = true,
-		columns = { { key = "price", width = 140 } },
-		onClick = function(row, mouse)
-			-- (Shift: the spell or the recipe linked in the chat, as at the game's trainer)
-			local service = row.service
-			if mouse == "LeftButton" and service then
-				local link = service.entry and service.entry.link or U.Clean(U.Safe(_G.GetTrainerServiceItemLink, service.index))
-				if ItemClick(link) then return end
-			end
-			if mouse == "RightButton" and service then Menu(row) end
+	window = Skin.Window({ name = "WandererTrainingTrainer", title = L.TRAINER_TITLE, titleFont = "GameFontNormalLarge", margin = 10,
+		settings = "ext:training",
+		-- (the heading's "?": what this window offers at the trainer)
+		help = L.TRAINER_HELP, point = { "TOPLEFT", UIParent, "TOPLEFT", 24, -110 }, save = "trainingTrainerPos",
+		key = "trainingTrainer", width = WIDTH, height = HEIGHT - (margin + 50 - ruleTop), minWidth = 740, minHeight = 580, maxWidth = 1200, maxHeight = 820,
+		Build = function(self)
+			view.title = self.title
+			-- Your money, and the game's own window, on the right (the cross after them).
+			local game = Skin.SmallButton(self, L.GAME_WINDOW, function() ns.UseGameTrainer() end, L.GAME_WINDOW_DESC)
+			if gameLook and self.help then game:SetPoint("RIGHT", self.help, "LEFT", -8, 0)
+			elseif gameLook then game:SetPoint("TOPRIGHT", self, "TOPRIGHT", -54, -3)
+			else game:SetPoint("TOPRIGHT", self, "TOPRIGHT", -(margin + 26), -margin + 2) end
+			view.money = Skin.Text(self, "GameTooltipText", "soft")
+			view.money:SetPoint("RIGHT", game, "LEFT", -18, 0)
+			local rule = Skin.Rule(self)
+			-- (the game look: the game's own divider)
+			if gameLook then Skin.GameAtlas(rule, "Options_HorizontalDivider") end
+			rule:SetPoint("TOPLEFT", self, "TOPLEFT", margin, -ruleTop)
+			rule:SetPoint("RIGHT", self, "RIGHT", -margin, 0)
+			-- On the left, everything the trainer teaches.
+			list = Skin.Table(self, {
+				width = LIST, rows = 14, most = 60, rowHeight = ns.RowHeight(), titles = false, padRight = true,
+				columns = { { key = "price", width = 140 } },
+				onClick = function(row, mouse)
+					-- (Shift: the spell or the recipe linked in the chat, as at the game's trainer)
+					local service = row.service
+					if mouse == "LeftButton" and service then
+						local link = service.entry and service.entry.link or U.Clean(U.Safe(_G.GetTrainerServiceItemLink, service.index))
+						if ItemClick(link) then return end
+					end
+					if mouse == "RightButton" and service then Menu(row) end
+				end,
+				onDraw = DrawList,
+			})
+			list:SetPoint("TOPLEFT", rule, "BOTTOMLEFT", 0, -12 - SEARCH_ROOM)
+			list:Fit(HEIGHT - (margin + 62) - margin - SEARCH_ROOM)
+			list.empty:SetText(L.TRAINER_NOTHING)
+			-- Over it, the field to look for a spell.
+			view.search = ns.SearchField(self, function(folded)
+				query = folded
+				list.offset = 0
+				ns.DrawTrainer()
+			end, function()
+				if ns.ShowFound(rows, list, query, function(row) return row.service and row.service.name end) then DrawList() end
+			end)
+			view.search:SetPoint("TOPLEFT", rule, "BOTTOMLEFT", 4, -10)
+			-- On the right: what you play, the buttons, the sums.
+			local width = WIDTH - margin * 2 - LIST - GAP
+			local right = CreateFrame("Frame", nil, self)
+			right:SetPoint("TOPLEFT", rule, "BOTTOMLEFT", LIST + GAP, -14)
+			right:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -margin, margin)
+			view.right, view.rule = right, rule
+			view.waysTitle = Skin.Caps(right, L.WAYS)
+			view.waysTitle:SetPoint("TOPLEFT", right, "TOPLEFT", 0, 0)
+			view.ways = ns.WaysGrid(right, width, WAY)
+			view.ways:SetPoint("TOPLEFT", view.waysTitle, "BOTTOMLEFT", 0, -12)
+			-- The big button: what counts, the cheapest first while your gold lasts.
+			view.learn = Skin.Button(right, "", function(btn) Buy(btn.plan or {}) end, "main", width)
+			view.learn:SetWidth(width)
+			Skin.Tooltip(view.learn, L.LEARN_DESC)
+			view.cost = Skin.SummaryLine(right, nil, L.TRAINER_COST, true)
+			view.cost:ClearAllPoints()
+			view.cost:SetPoint("TOPLEFT", view.learn, "BOTTOMLEFT", 0, -14)
+			view.cost:SetWidth(width)
+			view.note = Skin.Text(right, "GameTooltipTextSmall", "muted")
+			view.note:SetPoint("TOPLEFT", view.cost, "BOTTOMLEFT", 0, -6)
+			view.note:SetWidth(width)
+			view.note:SetJustifyH("LEFT")
+			view.all = Skin.SmallButton(right, "", function(btn) Buy(btn.plan or {}) end, L.LEARN_EVERYTHING_DESC, 26)
+			view.all:SetPoint("TOPLEFT", view.note, "BOTTOMLEFT", 0, -16)
+			view.nextLevel = Skin.SummaryLine(right, nil, "")
+			view.nextLevel:ClearAllPoints()
+			view.nextLevel:SetPoint("TOPLEFT", view.all, "BOTTOMLEFT", 0, -20)
+			view.nextLevel:SetWidth(width)
+			view.learned = Skin.Text(right, "GameTooltipText", "good")
+			view.learned:SetPoint("TOPLEFT", view.nextLevel, "BOTTOMLEFT", 0, -18)
+			view.learned:SetWidth(width)
+			view.learned:SetJustifyH("LEFT")
+			-- The old ranks on your bars, under it (a right click: a rank kept on purpose).
+			view.ranks = Skin.Text(right, "GameTooltipText", "soft")
+			view.ranks:SetPoint("TOPLEFT", view.learned, "BOTTOMLEFT", 0, -14)
+			view.ranks:SetWidth(width)
+			view.ranks:SetJustifyH("LEFT")
+			view.ranksUpdate = Skin.SmallButton(right, L.RANKS_UPDATE, function(btn, mouse) ns.RanksClick(btn, mouse) end,
+				function() return ns.RanksTooltip() end, 26)
+			view.ranksUpdate:RegisterForClicks("LeftButtonUp", "RightButtonUp") view.ranksUpdate.padRight = true
+			view.ranksUpdate:SetPoint("TOPLEFT", view.ranks, "BOTTOMLEFT", 0, -8)
+			view.ranks:Hide()
+			view.ranksUpdate:Hide()
+			ns.OnRanksChanged(ns.DrawTrainerRanks)
+			-- At the foot: what is learned, shown or not.
+			view.known = Skin.Check(right, L.SHOW_KNOWN, function() return ns.DB().showKnown end, function(value)
+				ns.DB().showKnown = value or nil
+				ns.Changed()
+			end, L.SHOW_KNOWN_DESC)
+			view.known:SetPoint("BOTTOMLEFT", right, "BOTTOMLEFT", 0, 0)
+			self:HookScript("OnShow", function() ns.DrawTrainer() end)
+			-- Closed by hand (its cross, Escape): the trainer with it, as the game's window does.
+			self:HookScript("OnHide", function()
+				if switching or not atTrainer or mode ~= "wanderer" then return end
+				-- (the game's filters and headers put back while the trainer still lists its services)
+				PutFiltersBack()
+				U.Safe(CloseTrainer)
+			end)
 		end,
-		onDraw = DrawList,
-	})
-	list:SetPoint("TOPLEFT", rule, "BOTTOMLEFT", 0, -12 - SEARCH_ROOM)
-	list:Fit(HEIGHT - (margin + 62) - margin - SEARCH_ROOM)
-	list.empty:SetText(L.TRAINER_NOTHING)
-	-- Over it, the field to look for a spell.
-	view.search = ns.SearchField(window, function(folded)
-		query = folded
-		list.offset = 0
-		ns.DrawTrainer()
-	end, function()
-		if ns.ShowFound(rows, list, query, function(row) return row.service and row.service.name end) then DrawList() end
-	end)
-	view.search:SetPoint("TOPLEFT", rule, "BOTTOMLEFT", 4, -10)
-	-- On the right: what you play, the buttons, the sums.
-	local width = WIDTH - margin * 2 - LIST - GAP
-	local right = CreateFrame("Frame", nil, window)
-	right:SetPoint("TOPLEFT", rule, "BOTTOMLEFT", LIST + GAP, -14)
-	right:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -margin, margin)
-	view.right = right
-	view.waysTitle = Skin.Caps(right, L.WAYS)
-	view.waysTitle:SetPoint("TOPLEFT", right, "TOPLEFT", 0, 0)
-	view.ways = ns.WaysGrid(right, width, WAY)
-	view.ways:SetPoint("TOPLEFT", view.waysTitle, "BOTTOMLEFT", 0, -12)
-	-- The big button: what counts, the cheapest first while your gold lasts.
-	view.learn = Skin.Button(right, "", function(self) Buy(self.plan or {}) end, "main", width)
-	view.learn:SetWidth(width)
-	Skin.Tooltip(view.learn, L.LEARN_DESC)
-	view.cost = Skin.SummaryLine(right, nil, L.TRAINER_COST, true)
-	view.cost:ClearAllPoints()
-	view.cost:SetPoint("TOPLEFT", view.learn, "BOTTOMLEFT", 0, -14)
-	view.cost:SetWidth(width)
-	view.note = Skin.Text(right, "GameTooltipTextSmall", "muted")
-	view.note:SetPoint("TOPLEFT", view.cost, "BOTTOMLEFT", 0, -6)
-	view.note:SetWidth(width)
-	view.note:SetJustifyH("LEFT")
-	view.all = Skin.SmallButton(right, "", function(self) Buy(self.plan or {}) end, L.LEARN_EVERYTHING_DESC, 26)
-	view.all:SetPoint("TOPLEFT", view.note, "BOTTOMLEFT", 0, -16)
-	view.nextLevel = Skin.SummaryLine(right, nil, "")
-	view.nextLevel:ClearAllPoints()
-	view.nextLevel:SetPoint("TOPLEFT", view.all, "BOTTOMLEFT", 0, -20)
-	view.nextLevel:SetWidth(width)
-	view.learned = Skin.Text(right, "GameTooltipText", "good")
-	view.learned:SetPoint("TOPLEFT", view.nextLevel, "BOTTOMLEFT", 0, -18)
-	view.learned:SetWidth(width)
-	view.learned:SetJustifyH("LEFT")
-	-- The old ranks on your bars, under it (a right click: a rank kept on purpose).
-	view.ranks = Skin.Text(right, "GameTooltipText", "soft")
-	view.ranks:SetPoint("TOPLEFT", view.learned, "BOTTOMLEFT", 0, -14)
-	view.ranks:SetWidth(width)
-	view.ranks:SetJustifyH("LEFT")
-	view.ranksUpdate = Skin.SmallButton(right, L.RANKS_UPDATE, function(self, mouse) ns.RanksClick(self, mouse) end,
-		function() return ns.RanksTooltip() end, 26)
-	view.ranksUpdate:RegisterForClicks("LeftButtonUp", "RightButtonUp") view.ranksUpdate.padRight = true
-	view.ranksUpdate:SetPoint("TOPLEFT", view.ranks, "BOTTOMLEFT", 0, -8)
-	view.ranks:Hide()
-	view.ranksUpdate:Hide()
-	ns.OnRanksChanged(ns.DrawTrainerRanks)
-	-- At the foot: what is learned, shown or not.
-	view.known = Skin.Check(right, L.SHOW_KNOWN, function() return ns.DB().showKnown end, function(value)
-		ns.DB().showKnown = value or nil
-		ns.Changed()
-	end, L.SHOW_KNOWN_DESC)
-	view.known:SetPoint("BOTTOMLEFT", right, "BOTTOMLEFT", 0, 0)
-	window:HookScript("OnShow", function(self)
-		self:SetScale(Skin.FitScale(self))
-		ns.DrawTrainer()
-	end)
-	-- Closed by hand (its cross, Escape): the trainer with it, as the game's window does.
-	window:HookScript("OnHide", function()
-		if switching or not atTrainer or mode ~= "wanderer" then return end
-		-- (the game's filters and headers put back while the trainer still lists its services)
-		PutFiltersBack()
-		U.Safe(CloseTrainer)
-	end)
-	Skin.Get(window):Layout()
+		Layout = function(self, w, h)
+			local wide = w - margin * 2
+			local rightWide = math.max(RIGHT_LEAST, math.min(RIGHT_MOST, math.floor(wide * RIGHT_SHARE + 0.5)))
+			FitWidths(rightWide)
+			view.right:ClearAllPoints()
+			view.right:SetPoint("TOPLEFT", view.rule, "BOTTOMLEFT", wide - rightWide, -14)
+			view.right:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -margin, margin)
+			list:Resize(wide - rightWide - GAP, h - ruleTop - 12 - SEARCH_ROOM - margin)
+		end })
 end
 
 -- The game's window --------------------------------------------------------------------------------------------
@@ -740,8 +756,11 @@ end
 -- Learned at the game's window, older ranks left on the bars: said once, the page updates them. Wanderer off: nothing said.
 local function TellRanks()
 	if not Settings() then return end
-	local text = ns.RanksText()
-	if text then W.Toast(L.RANKS_TITLE, text .. "\n" .. L.RANKS_TOAST, { kicker = "Wanderer", duration = 8 }) end
+	-- (nothing old left: the buttons took their new rank by themselves, already said)
+	local old = ns.OldRanks()
+	if old.count == 0 and (old.macroCount or 0) == 0 then return end
+	W.Toast(L.RANKS_TITLE, ns.RanksText() .. "\n" .. L.RANKS_TOAST,
+		{ kicker = L.TITLE, duration = 8, kind = "trainingOldRanks", kindName = L.RANKS_TITLE, latest = true })
 end
 
 -- Something went wrong in our window: the game's trainer window back in its place, ours away, for this visit.

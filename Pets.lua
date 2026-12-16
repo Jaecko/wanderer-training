@@ -16,10 +16,10 @@ local Skin = W and W.Skin
 local GAME_TOP = 30 -- (the game look: the page right under the line of the cog)
 local CONTENT_H = 600
 local SEARCH_ROOM = 34
-local LEFT_W = 270
+local LEFT_W = 270 -- (the abilities' width at first, a share of the width after)
+local LEFT_SHARE, LEFT_LEAST, LEFT_MOST = 0.307, 270, 380
 local RIGHT_X = 296
 local RIGHT_W = 584
-local ROW = (Skin and rawget(Skin, "ROW") or { normal = 34 }).normal
 local ICON_BEAST = "Interface\\Icons\\Ability_Hunter_BeastTaming"
 local PET = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Pet -- (nil when the game lacks it)
 
@@ -261,6 +261,7 @@ end
 -- Drawing -----------------------------------------------------------------------------------------------------------
 
 local lastList, lastPet
+local FitRight -- (below, with the window)
 
 local function DrawLeft()
 	if not left then return end
@@ -293,7 +294,7 @@ local function DrawHeader(item, pet)
 		view.icon:Hide()
 		view.info:SetText("")
 		view.families:SetText("")
-		return 0
+		return
 	end
 	view.icon:Show()
 	view.icon:Set(item.icon)
@@ -313,8 +314,6 @@ local function DrawHeader(item, pet)
 	if all then view.families:SetText(L.PETS_FAMILIES_ALL)
 	elseif names[1] then view.families:SetText(L.PETS_FAMILIES:format(table.concat(names, ", ")))
 	else view.families:SetText("") end
-	local height = U.Measure(view.info, "GetStringHeight", 16) + U.Measure(view.families, "GetStringHeight", 16)
-	return height
 end
 
 -- The right side (and the left's mark on the chosen one) from the rows already built.
@@ -332,8 +331,8 @@ local function DrawChosen()
 	end
 	selected = item and item.ability.key or nil
 	BuildRight(item)
-	local height = DrawHeader(item, lastPet)
-	right:Fit(CONTENT_H - 44 - 24 - height)
+	DrawHeader(item, lastPet)
+	FitRight()
 	DrawLeft()
 	DrawRight()
 end
@@ -398,108 +397,138 @@ end
 
 -- The window -----------------------------------------------------------------------------------------------------------
 
+-- The panes share the width: the abilities take a share of it (between two bounds), the one chosen the rest; the ranks'
+-- table takes the height left under the words of its head.
+function FitRight()
+	local height = view.icon:IsShown() and (U.Measure(view.info, "GetStringHeight", 16) + U.Measure(view.families, "GetStringHeight", 16)) or 0
+	right:Resize(nil, view.height - 44 - 24 - height)
+end
+
 local function Create()
-	window = Skin.CreateWindow("WandererTrainingPets", "MEDIUM")
-	Skin.Sounds(window, Skin.SOUNDS.open, Skin.SOUNDS.close)
-	Skin.Dress(window, { "CENTER", UIParent, "CENTER", 0, 20 }, "trainingPetsPos")
-	local _, title, margin = ns.Header(window, L.PETS_TITLE)
-	local game = Skin.GameWindows and Skin.GameWindows()
-	local top = game and GAME_TOP or (margin + 40)
-	window:SetSize(RIGHT_X + RIGHT_W + margin * 2, CONTENT_H + top + margin)
-	local sub = Skin.Text(window, "GameFontHighlightSmall", "muted")
-	if game then sub:SetPoint("LEFT", window, "TOPLEFT", margin, -14)
-	else sub:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 10, 1) end
-	sub:SetText(L.PETS_HEADING)
-	if Skin.Help then Skin.Help(window, L.PETS_HELP, "HEADING") end
-	local content = CreateFrame("Frame", nil, window)
-	content:SetPoint("TOPLEFT", window, "TOPLEFT", margin, -top)
-	content:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -margin, margin)
+	local margin = Skin.Margin() + 8
+	local top = (Skin.GameWindows and Skin.GameWindows()) and GAME_TOP or (margin + 44)
+	window = Skin.Window({ name = "WandererTrainingPets", title = L.PETS_TITLE, settings = "ext:training", help = L.PETS_HELP,
+		point = { "CENTER", UIParent, "CENTER", 0, 20 }, save = "trainingPetsPos",
+		key = "trainingPets", width = RIGHT_X + RIGHT_W + margin * 2, height = CONTENT_H + top + margin,
+		minWidth = 720, minHeight = 440, maxWidth = 1300, maxHeight = 900,
+		Build = function(self)
+			self.sub = Skin.Text(self, "GameFontHighlightSmall", "muted")
+			self.sub:SetText(L.PETS_HEADING)
+			local content = CreateFrame("Frame", nil, self)
+			self.content = content
+			-- (the words of a section's title measured: the abilities' pane is never narrower)
+			self.probe = Skin.Text(content, "GameTooltipTextSmall", "label")
+			self.probe:Hide()
 
-	-- The abilities, under a field to look for one (or a beast).
-	left = Skin.Table(content, {
-		width = LEFT_W, rows = 30, rowHeight = ROW, titles = false, padRight = false,
-		columns = {},
-		onClick = function(row)
-			if row.key then
-				selected = row.key
-				right.offset = 0
-				DrawChosen()
-			end
+			-- The abilities, under a field to look for one (or a beast).
+			left = Skin.Table(content, {
+				width = LEFT_W, rows = 30, most = 60, rowHeight = ns.RowHeight(), titles = false, padRight = false,
+				columns = {},
+				onClick = function(row)
+					if row.key then
+						selected = row.key
+						right.offset = 0
+						DrawChosen()
+					end
+				end,
+				onDraw = DrawLeft,
+			})
+			left:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -SEARCH_ROOM)
+			left:Fit(CONTENT_H - SEARCH_ROOM)
+			local search = ns.SearchField(content, function(folded)
+				query = folded
+				left.offset, right.offset = 0, 0
+				ns.DrawPets()
+			end, function()
+				-- (Enter: the first ability found)
+				for _, row in ipairs(leftRows) do
+					if row.item then
+						selected = row.key
+						break
+					end
+				end
+				ns.DrawPets()
+			end)
+			search:SetPoint("TOPLEFT", content, "TOPLEFT", 4, -2)
+
+			-- The ability chosen.
+			local area = CreateFrame("Frame", nil, content)
+			area:SetPoint("TOPLEFT", content, "TOPLEFT", RIGHT_X, 0)
+			area:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", 0, 0)
+			view.area = area
+			view.icon = Skin.Icon(area, 32)
+			view.icon:SetPoint("TOPLEFT", area, "TOPLEFT", 0, -2)
+			view.title = Skin.Text(area, "GameFontNormalLarge", "gold")
+			view.title:SetPoint("LEFT", view.icon, "RIGHT", 10, 0)
+			view.title:SetJustifyH("LEFT")
+			if view.title.SetWordWrap then view.title:SetWordWrap(false) end
+			view.info = Skin.Text(area, "GameTooltipText", "text")
+			view.info:SetPoint("TOPLEFT", area, "TOPLEFT", 0, -44)
+			view.info:SetPoint("TOPRIGHT", area, "TOPRIGHT", -14, -44)
+			view.info:SetJustifyH("LEFT")
+			view.info:SetWordWrap(true)
+			view.families = Skin.Text(area, "GameTooltipText", "soft")
+			view.families:SetPoint("TOPLEFT", view.info, "BOTTOMLEFT", 0, -6)
+			view.families:SetPoint("TOPRIGHT", view.info, "BOTTOMRIGHT", 0, -6)
+			view.families:SetJustifyH("LEFT")
+			view.families:SetWordWrap(true)
+
+			-- Its ranks, and the beasts under each.
+			right = Skin.Table(area, {
+				width = RIGHT_W, rows = 30, most = 60, rowHeight = ns.RowHeight(), titles = false, nameLeast = 200, padRight = function(entry) return entry.beast ~= nil end,
+				columns = { { key = "price", width = 170, justify = "RIGHT", drop = 1 } },
+				onClick = function(row, mouse)
+					if row.beast then
+						if mouse == "RightButton" then return Menu(row) end
+						if not GoTo(row) then Menu(row) end
+					elseif row.trainer and mouse == "LeftButton" then
+						if not ns.PinClassTrainer() then W.Print(L.PIN_FAILED) end
+					end
+				end,
+				onDraw = DrawRight,
+			})
+			right:SetPoint("TOPLEFT", view.families, "BOTTOMLEFT", 0, -12)
+			-- (a beast's own "...", as on the page's rows)
+			right:EachRow(function(line)
+				ns.DressMore(line, function(row) if row.entry and row.entry.beast then Menu(row.entry, row.menu) end end)
+			end)
+			right:Fit(CONTENT_H - 120)
+
+			self:HookScript("OnShow", function()
+				Invalidate(true) -- (nothing was heard while it was closed)
+				ns.DrawPets()
+			end)
+			self:HookScript("OnHide", function(shown)
+				local found = _G.WandererBestiary
+				if type(found) == "table" and found.Hide then found.Hide(shown) end
+			end)
 		end,
-		onDraw = DrawLeft,
-	})
-	left:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -SEARCH_ROOM)
-	left:Fit(CONTENT_H - SEARCH_ROOM)
-	local search = ns.SearchField(content, function(folded)
-		query = folded
-		left.offset, right.offset = 0, 0
-		ns.DrawPets()
-	end, function()
-		-- (Enter: the first ability found)
-		for _, row in ipairs(leftRows) do
-			if row.item then
-				selected = row.key
-				break
+		Layout = function(self, width, height)
+			local game = Skin.GameWindows and Skin.GameWindows()
+			local spare = game and GAME_TOP or self.bodyTop
+			self.sub:ClearAllPoints()
+			if game then self.sub:SetPoint("LEFT", self, "TOPLEFT", self.margin, -14)
+			else self.sub:SetPoint("BOTTOMLEFT", self.title, "BOTTOMRIGHT", 10, 1) end
+			self.content:ClearAllPoints()
+			self.content:SetPoint("TOPLEFT", self, "TOPLEFT", self.margin, -spare)
+			self.content:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -self.margin, self.margin)
+			local wide, tall = width - 2 * self.margin, height - spare - self.margin
+			view.height = tall
+			local least = LEFT_LEAST
+			for _, key in ipairs(SECTIONS) do
+				self.probe:SetText(U.Upper(L[key]))
+				least = math.max(least, math.ceil(U.Measure(self.probe, "GetStringWidth", 0)) + 8 + 8 + Skin.SCROLL_WIDTH + 6)
 			end
-		end
-		ns.DrawPets()
-	end)
-	search:SetPoint("TOPLEFT", content, "TOPLEFT", 4, -2)
-
-	-- The ability chosen.
-	local area = CreateFrame("Frame", nil, content)
-	area:SetPoint("TOPLEFT", content, "TOPLEFT", RIGHT_X, 0)
-	area:SetSize(RIGHT_W, CONTENT_H)
-	view.icon = Skin.Icon(area, 32)
-	view.icon:SetPoint("TOPLEFT", area, "TOPLEFT", 0, -2)
-	view.title = Skin.Text(area, "GameFontNormalLarge", "gold")
-	view.title:SetPoint("LEFT", view.icon, "RIGHT", 10, 0)
-	view.info = Skin.Text(area, "GameTooltipText", "text")
-	view.info:SetPoint("TOPLEFT", area, "TOPLEFT", 0, -44)
-	view.info:SetWidth(RIGHT_W - 14)
-	view.info:SetJustifyH("LEFT")
-	view.info:SetWordWrap(true)
-	view.families = Skin.Text(area, "GameTooltipText", "soft")
-	view.families:SetPoint("TOPLEFT", view.info, "BOTTOMLEFT", 0, -6)
-	view.families:SetWidth(RIGHT_W - 14)
-	view.families:SetJustifyH("LEFT")
-	view.families:SetWordWrap(true)
-
-	-- Its ranks, and the beasts under each.
-	right = Skin.Table(area, {
-		width = RIGHT_W, rows = 30, rowHeight = ROW, titles = false, padRight = function(entry) return entry.beast ~= nil end,
-		columns = { { key = "price", width = 170, justify = "RIGHT" } },
-		onClick = function(row, mouse)
-			if row.beast then
-				if mouse == "RightButton" then return Menu(row) end
-				if not GoTo(row) then Menu(row) end
-			elseif row.trainer and mouse == "LeftButton" then
-				if not ns.PinClassTrainer() then W.Print(L.PIN_FAILED) end
-			end
-		end,
-		onDraw = DrawRight,
-	})
-	right:SetPoint("TOPLEFT", view.families, "BOTTOMLEFT", 0, -12)
-	-- (a beast's own "...", as on the page's rows)
-	for _, line in ipairs(right.rows) do
-		ns.DressMore(line, function(self) if self.entry and self.entry.beast then Menu(self.entry, self.menu) end end)
-	end
-	right:Fit(CONTENT_H - 120)
-
-	window:HookScript("OnShow", function(self)
-		Invalidate(true) -- (nothing was heard while it was closed)
-		self:SetScale(Skin.FitScale(self))
-		ns.DrawPets()
-	end)
-	window:HookScript("OnHide", function(self)
-		local found = _G.WandererBestiary
-		if type(found) == "table" and found.Hide then found.Hide(self) end
-	end)
-	window:HookScript("OnSizeChanged", function()
-		local skin = Skin.Get(window)
-		if skin then skin:Layout() end
-	end)
-	Skin.Get(window):Layout()
+			local leftWide = math.max(least, math.min(LEFT_MOST, math.floor(wide * LEFT_SHARE + 0.5)))
+			view.area:ClearAllPoints()
+			view.area:SetPoint("TOPLEFT", self.content, "TOPLEFT", leftWide + RIGHT_X - LEFT_W, 0)
+			view.area:SetPoint("BOTTOMRIGHT", self.content, "BOTTOMRIGHT", 0, 0)
+			left:Resize(leftWide, tall - SEARCH_ROOM)
+			local rightWide = wide - (leftWide + RIGHT_X - LEFT_W)
+			view.title:SetWidth(math.max(40, rightWide - 42))
+			right:Resize(rightWide)
+			FitRight()
+		end })
 
 	-- Your pet came, learned something, grew: drawn again (many events come at once).
 	local redraw = U.Debounce(0.2, function() ns.DrawPets() end)
@@ -528,7 +557,7 @@ function ns.TogglePets()
 	if window and window:IsShown() then return window:Hide() end
 	if not ns.Settings() then return W.Print(L.EXT_TURNED_OFF:format(L.TITLE)) end
 	if not window then Create() end
-	window:Show()
+	window:Open()
 end
 
 -- (read by the tests)

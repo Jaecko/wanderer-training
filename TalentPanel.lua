@@ -662,227 +662,258 @@ local function Import()
 	end, 400)
 end
 
+-- The page's words measured again for the width they have (the order's rows follow the content's own width).
+local function FitContent()
+	if not (view and view.body) then return end
+	if view.body:IsShown() then
+		view.body:SetHeight(math.max(20, U.Measure(view.body, "GetStringHeight", 20)))
+		view.contentHeight = view.body:GetHeight()
+	end
+	view.content:SetHeight(math.max(20, view.contentHeight or 20))
+	local most = math.max(0, (view.contentHeight or 0) - view.scroll:GetHeight())
+	view.scroll:SetVerticalScroll(math.min(view.scroll:GetVerticalScroll(), most))
+end
+
+-- The panel opens beside the game's window, on the side the screen leaves room for.
+local function ShowPanel() panel:Open(_G.PlayerSpellsFrame) end
+
 local function MakePanel()
-	panel = Skin.CreateWindow("WandererTrainingTalentPanel", "MEDIUM", _G.PlayerSpellsFrame)
-	-- (a controller: it starts on Simulate, and the right button closes the game's talents, this panel goes with them)
-	if Skin.PadWindow then Skin.PadWindow(panel, { side = true, takes = true, closeBinding = "TOGGLETALENTS" }) end
-	panel:SetWidth(PANEL_WIDTH)
-	panel:EnableMouse(true)
-	panel:SetClampedToScreen(true)
-	-- (the game look: the game's frame as its window's, its name in the bar, the cross there; the bar level with the
-	-- top of the game's talents)
-	if GameLook() and Skin.GameFrame then Skin.GameFrame(panel) end
-	panel:SetPoint("TOPLEFT", _G.PlayerSpellsFrame, "TOPRIGHT", 6, panel.gameArt and -(Skin.GAME_BAR or 22) or 0)
-	panel:SetPoint("BOTTOMLEFT", _G.PlayerSpellsFrame, "BOTTOMRIGHT", 6, 0)
-	Skin.CloseButton(panel, function()
-		local settings = Settings()
-		if settings then settings.talentsPanel = false end
-		SetSimulating(false)
-		panel:Hide()
-	end)
-	local _, title, margin = Skin.Header(panel, "Wanderer", L.CALC_TITLE, { settings = "ext:training" })
-	-- (the game look beside the game's window, no game's bar over it: the cross in its corner, the cog left of it)
-	if GameLook() and not panel.gameArt and panel.cog and panel.closeButton then
-		panel.cog:ClearAllPoints()
-		panel.cog:SetPoint("RIGHT", panel.closeButton, "LEFT", -2, 0)
-	end
-	-- (under a controller: Simulate opens your own planner, its words then)
-	local help = Skin.Help(panel, L.CALC_HELP, "HEADING")
-	if help then
-		help:HookScript("OnEnter", function(self)
-			if (U.UsingPad and U.UsingPad()) then Skin.ShowTip(self, L.CALC_HELP_PAD, "ANCHOR_BOTTOM") end
-		end)
-	end
-	view = {}
-	-- The plan shown, undo and done again.
-	view.plans = Skin.Dropdown(panel, function()
-		local list = {}
-		for index, plan in ipairs(ns.PlanStore().list) do list[#list + 1] = { id = index, label = plan.name } end
-		return list
-	end, function() return ns.PlanStore().chosen end, function(index) ns.ChoosePlan(index) end, nil, 150, 200, L.PLAN_CHOOSE_DESC)
-	-- (the game look: the name in the game's bar, the plan on the line of the cog)
-	if GameLook() then view.plans:SetPoint("LEFT", panel, "TOPLEFT", margin, -14)
-	else view.plans:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -12) end
-	view.undo = Skin.GlyphButton(panel, "undo", 14, L.UNDO, function() ns.PlanUndo() end)
-	view.undo:SetPoint("LEFT", view.plans, "RIGHT", 8, 0)
-	view.redo = Skin.GlyphButton(panel, "undo", 14, L.REDO, function() ns.PlanRedo() end)
-	view.redo:SetPoint("LEFT", view.undo, "RIGHT", 2, 0)
-	view.redo.glyph:SetTexCoord(2 / 16, 1 / 16, 0, 1)
-	-- Simulate.
-	-- (a controller cannot reach the game's tree under the overlay: Training's own planner instead)
-	view.sim = Skin.Button(panel, L.SIM_START, function()
-		if U.UsingPad and U.UsingPad() and ns.ShowOwnTalents then return ns.ShowOwnTalents() end
-		SetSimulating(not simulating)
-	end, "main")
-	view.sim:SetPoint("TOPLEFT", view.plans, "BOTTOMLEFT", 0, -10)
-	view.sim:SetPoint("RIGHT", panel, "RIGHT", -margin, 0)
-	view.sim.padFirst = true
-	Skin.Tooltip(view.sim, function() return (U.UsingPad and U.UsingPad()) and L.SIM_DESC_PAD or L.SIM_DESC end)
-	-- The level seen: arrows and the wheel.
-	local levelRow = CreateFrame("Frame", nil, panel)
-	levelRow:SetHeight(22)
-	levelRow:SetPoint("TOPLEFT", view.sim, "BOTTOMLEFT", 0, -10)
-	levelRow:SetPoint("RIGHT", panel, "RIGHT", -margin, 0)
-	local function Step(by) ns.SetViewLevel((ns.viewLevel or ns.TALENT_LAST_LEVEL) + by) end
-	local function Pad() return U.UsingPad and U.UsingPad() end
-	local down = Skin.GlyphButton(levelRow, "minus", 12, function() return Pad() and L.LEVEL_DOWN_PAD or L.LEVEL_DOWN end,
-		function() Step(IsShiftKeyDown() and -10 or -1) end)
-	down:SetPoint("LEFT")
-	view.level = Skin.Text(levelRow, "GameFontHighlightSmall", "text")
-	view.level:SetPoint("LEFT", down, "RIGHT", 6, 0)
-	local up = Skin.GlyphButton(levelRow, "plus", 12, function() return Pad() and L.LEVEL_UP_PAD or L.LEVEL_UP end,
-		function() Step(IsShiftKeyDown() and 10 or 1) end)
-	up:SetPoint("LEFT", view.level, "RIGHT", 6, 0)
-	-- (a controller has no Shift here: its left button jumps ten levels)
-	down.padAlt, down.padAltWord = function() Step(-10) end, L.PAD_TEN_LEVELS
-	up.padAlt, up.padAltWord = function() Step(10) end, L.PAD_TEN_LEVELS
-	levelRow:EnableMouseWheel(true)
-	levelRow:SetScript("OnMouseWheel", function(_, delta) Step(delta > 0 and 1 or -1) end)
-	Skin.Tooltip(levelRow, L.LEVEL_DESC)
-	-- The search.
-	view.search = Skin.CreateInput(panel, nil, 40, { hint = L.SEARCH_HINT, onChange = function(self)
-		searched = self:GetText() or ""
-		ns.DrawOverlay()
-		ns.DrawTalentPanel()
-	end })
-	view.search:SetPoint("TOPLEFT", levelRow, "BOTTOMLEFT", 0, -8)
-	view.search:SetPoint("RIGHT", panel, "RIGHT", -margin, 0)
-	-- The pages.
-	view.tabs = Skin.Tabs(panel, {
-		{ "order", L.TAB_ORDER }, { "effects", L.TAB_EFFECTS }, { "build", L.TAB_BUILD }, { "compare", L.TAB_COMPARE }, { "plans", L.TAB_PLANS }, { "share", L.TAB_SHARE },
-	}, function(key)
-		tab = key
-		ns.DrawTalentPanel()
-	end)
-	view.tabs:SetPoint("TOPLEFT", view.search, "BOTTOMLEFT", 0, -12)
-	-- (six tabs in a narrow panel, in ten languages: they come closer, inside it)
-	view.tabs.fit = PANEL_WIDTH - margin * 2
-	view.tabs:Layout()
-	view.tabs:Select(tab)
-	local rule = Skin.Rule(panel)
-	if GameLook() then Skin.GameAtlas(rule, "Options_HorizontalDivider") end
-	-- (the game look: the game's tabs stand on it)
-	rule:SetPoint("TOPLEFT", view.tabs, "BOTTOMLEFT", 0, GameLook() and 0 or -2)
-	rule:SetPoint("RIGHT", panel, "RIGHT", -margin, 0)
-	-- Each page's buttons, at the foot.
-	view.rows = {}
-	local function Row(key)
-		local row = CreateFrame("Frame", nil, panel)
-		row:SetHeight(24)
-		row:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", margin, margin + 18)
-		row:SetPoint("RIGHT", panel, "RIGHT", -margin, 0)
-		view.rows[key] = row
-		return row
-	end
-	local function Line(row, list)
-		local previous
-		for _, button in ipairs(list) do
-			button:ClearAllPoints()
-			if previous then button:SetPoint("LEFT", previous, "RIGHT", 6, 0) else button:SetPoint("LEFT", row, "LEFT") end
-			previous = button
-		end
-	end
-	local build = Row("build")
-	Line(build, {
-		Skin.SmallButton(build, L.PLAN_FROM_YOURS, function() ns.PlanFromYours() end, L.PLAN_FROM_YOURS_DESC),
-		Skin.SmallButton(build, L.PLAN_CLEAR, function() Skin.Ask(L.PLAN_CLEAR_ASK, function() ns.PlanClear() end) end),
-	})
-	local compare = Row("compare")
-	view.compareBox = Skin.Dropdown(compare, function()
-		local list = {}
-		for _, choice in ipairs(ns.CompareChoices()) do list[#list + 1] = { id = choice.key, label = choice.label } end
-		return list
-	end, function() return compareWith end, function(key)
-		compareWith = key
-		ns.DrawTalentPanel()
-	end, nil, 160, 260, L.COMPARE_DESC)
-	view.compareBox:SetHeight(22)
-	view.compareBox:SetPoint("LEFT", compare, "LEFT")
-	local plans = Row("plans")
-	plans:SetHeight(52)
-	view.tie = Skin.SmallButton(plans, L.PLAN_TIE, function() ns.TiePlanToSpec(not ns.PlanTiedTo()) end, L.PLAN_TIE_DESC)
-	local first = {
-		Skin.SmallButton(plans, L.PLAN_NEW, function() Skin.AskText(L.PLAN_NEW_ASK, "", function(name) ns.NewPlan(name, false) end, 40, true) end),
-		Skin.SmallButton(plans, L.PLAN_COPY, function() ns.NewPlan(L.PLAN_COPY_NAME:format(ns.CurrentPlan().name), true) end),
-		Skin.SmallButton(plans, L.PLAN_RENAME, function() Skin.AskText(L.PLAN_RENAME_ASK, ns.CurrentPlan().name, function(name) ns.RenamePlan(name) end, 40) end),
-	}
-	local second = {
-		Skin.SmallButton(plans, L.PLAN_NOTE, function() Skin.AskText(L.PLAN_NOTE_ASK, ns.CurrentPlan().note, function(note) ns.SetPlanNote(note) end, 200, true) end),
-		view.tie,
-		Skin.SmallButton(plans, L.PLAN_DELETE, function() Skin.Ask(L.PLAN_DELETE_ASK:format(ns.CurrentPlan().name), function() ns.DeletePlan() end) end),
-	}
-	Line(plans, first)
-	for _, button in ipairs(first) do button:SetPoint("TOP", plans, "TOP") end
-	local previous
-	for _, button in ipairs(second) do
-		button:ClearAllPoints()
-		if previous then button:SetPoint("LEFT", previous, "RIGHT", 6, 0) else button:SetPoint("BOTTOMLEFT", plans, "BOTTOMLEFT") end
-		previous = button
-	end
-	local share = Row("share")
-	share:SetHeight(52)
-	view.inspect = Skin.SmallButton(share, L.SHARE_COPY_INSPECTED, function()
-		if not ns.inspected then return end
-		ns.SetPlanSteps(ns.StepsFromRanks(ns.inspected.ranks))
-	end, L.SHARE_COPY_INSPECTED_DESC)
-	local shareFirst = {
-		Skin.SmallButton(share, L.SHARE_CODE, function() Skin.ShowCopy(L.SHARE_CODE_SAY, ns.PlanCode() or "") end),
-		Skin.SmallButton(share, L.SHARE_WOWHEAD, function() Skin.ShowCopy(L.SHARE_WOWHEAD_SAY, ns.PlanWowhead() or "") end),
-	}
-	local shareSecond = { Skin.SmallButton(share, L.SHARE_IMPORT, Import, L.SHARE_IMPORT_DESC), view.inspect }
-	Line(share, shareFirst)
-	for _, button in ipairs(shareFirst) do button:SetPoint("TOP", share, "TOP") end
-	previous = nil
-	for _, button in ipairs(shareSecond) do
-		button:ClearAllPoints()
-		if previous then button:SetPoint("LEFT", previous, "RIGHT", 6, 0) else button:SetPoint("BOTTOMLEFT", share, "BOTTOMLEFT") end
-		previous = button
-	end
-	Row("effects"):SetHeight(1)
-	Row("order"):SetHeight(1)
-	-- Where the figures come from, at the very foot.
-	view.honesty = Skin.Text(panel, "GameTooltipTextSmall", "muted")
-	view.honesty:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", margin, margin)
-	view.honesty:SetPoint("RIGHT", panel, "RIGHT", -margin, 0)
-	view.honesty:SetJustifyH("LEFT")
-	-- The page itself, scrolled by the wheel.
-	view.scroll = CreateFrame("ScrollFrame", nil, panel)
-	view.scroll:SetPoint("TOPLEFT", rule, "BOTTOMLEFT", 0, -10)
-	view.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -margin, margin + 18 + 60)
-	view.content = CreateFrame("Frame", nil, view.scroll)
-	view.content:SetSize(PANEL_WIDTH - margin * 2, 20)
-	view.scroll:SetScrollChild(view.content)
-	view.body = Skin.Text(view.content, "GameTooltipText", "text")
-	view.body:SetPoint("TOPLEFT")
-	view.body:SetWidth(PANEL_WIDTH - margin * 2)
-	view.body:SetJustifyH("LEFT")
-	view.body:SetJustifyV("TOP")
-	view.body:SetSpacing(3)
-	view.orderRows = {}
-	-- (where a dragged row would go: a thin blue line between two rows)
-	view.dropLine = view.content:CreateTexture(nil, "OVERLAY")
-	view.dropLine:SetHeight(2)
-	view.dropLine:SetColorTexture(BLUE[1], BLUE[2], BLUE[3], 0.9)
-	view.dropLine:Hide()
-	view.scroll:EnableMouseWheel(true)
-	view.scroll:SetScript("OnMouseWheel", function(self, delta)
-		local most = math.max(0, (view.contentHeight or 0) - self:GetHeight())
-		self:SetVerticalScroll(math.max(0, math.min(most, self:GetVerticalScroll() - delta * 40)))
-	end)
-	-- A refusal said for a moment, under the simulate button.
-	view.said = Skin.Text(panel, "GameFontHighlightSmall", "warn")
-	view.said:SetPoint("TOPLEFT", view.sim, "BOTTOMLEFT", 0, -2)
-	view.said:SetPoint("RIGHT", panel, "RIGHT", -margin, 0)
-	view.said:SetJustifyH("LEFT")
-	view.said:Hide()
-	-- The guard, over the game's Apply button.
-	view.guard = Skin.Text(frame, "GameFontHighlightSmall", "warn")
-	if frame.ApplyButton then view.guard:SetPoint("BOTTOM", frame.ApplyButton, "TOP", 0, 6) end
-	view.guard:SetWidth(360)
-	view.guard:Hide()
-	panel:HookScript("OnShow", function() ns.DrawTalentPanel() end)
-	panel:HookScript("OnHide", function() if simulating then SetSimulating(false) end end)
-	Skin.Get(panel):Layout()
+	panel = Skin.Window({ name = "WandererTrainingTalentPanel", kind = "sheet", parent = _G.PlayerSpellsFrame, title = L.CALC_TITLE,
+		settings = "ext:training", help = L.CALC_HELP, helpPad = L.CALC_HELP_PAD, sounds = false, gap = 6, beside = { still = true },
+		-- (a controller: it starts on Simulate, and the right button closes the game's talents, this panel goes with them)
+		pad = { takes = true, closeBinding = "TOGGLETALENTS" },
+		key = "talentPanel", still = "height", width = PANEL_WIDTH, height = 600, minWidth = 380, maxWidth = 580,
+		onClose = function(self)
+			local settings = Settings()
+			if settings then settings.talentsPanel = false end
+			SetSimulating(false)
+			self:Hide()
+		end,
+		-- (the game look, no game's bar over it: the bar level with the top of the game's talents)
+		Place = function(self, owner)
+			self.super.Place(self, owner)
+			local drop = self.gameArt and (Skin.GAME_BAR or 22) or 0
+			if drop == 0 then return end
+			local points = {}
+			for index = 1, self:GetNumPoints() do points[index] = { self:GetPoint(index) } end
+			self:ClearAllPoints()
+			for _, point in ipairs(points) do
+				self:SetPoint(point[1], point[2], point[3], point[4], point[5] - (point[1]:find("^TOP") and drop or 0))
+			end
+		end,
+		-- (a child of its window shows at its scale: none of its own)
+		Resized = function(self)
+			self:SetScale(1)
+			self.super.Resized(self)
+		end,
+		Layout = function(self, width)
+			if not (view and view.tabs) then return end
+			local inner = width - self.margin * 2
+			-- (six tabs in a narrow panel, in ten languages: they come closer, inside it)
+			view.tabs.fit = inner
+			view.tabs:Layout()
+			view.content:SetWidth(inner)
+			view.body:SetWidth(inner)
+			FitContent()
+		end,
+		Build = function(self)
+			local title, margin = self.title, self.margin
+			-- (the game look beside the game's window, no game's bar over it: the cross in its corner, the cog left of it)
+			if GameLook() and not self.gameArt and self.cog and self.closeButton then
+				self.cog:ClearAllPoints()
+				self.cog:SetPoint("RIGHT", self.closeButton, "LEFT", -2, 0)
+			end
+			view = {}
+			-- The plan shown, undo and done again.
+			view.plans = Skin.Dropdown(self, function()
+				local list = {}
+				for index, plan in ipairs(ns.PlanStore().list) do list[#list + 1] = { id = index, label = plan.name } end
+				return list
+			end, function() return ns.PlanStore().chosen end, function(index) ns.ChoosePlan(index) end, nil, 150, 200, L.PLAN_CHOOSE_DESC)
+			-- (the game look: the name in the game's bar, the plan on the line of the cog)
+			if GameLook() then view.plans:SetPoint("LEFT", self, "TOPLEFT", margin, -14)
+			else view.plans:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -12) end
+			view.undo = Skin.GlyphButton(self, "undo", 14, L.UNDO, function() ns.PlanUndo() end)
+			view.undo:SetPoint("LEFT", view.plans, "RIGHT", 8, 0)
+			view.redo = Skin.GlyphButton(self, "undo", 14, L.REDO, function() ns.PlanRedo() end)
+			view.redo:SetPoint("LEFT", view.undo, "RIGHT", 2, 0)
+			view.redo.glyph:SetTexCoord(2 / 16, 1 / 16, 0, 1)
+			-- Simulate.
+			-- (a controller cannot reach the game's tree under the overlay: Training's own planner instead)
+			view.sim = Skin.Button(self, L.SIM_START, function()
+				if U.UsingPad and U.UsingPad() and ns.ShowOwnTalents then return ns.ShowOwnTalents() end
+				SetSimulating(not simulating)
+			end, "main")
+			view.sim:SetPoint("TOPLEFT", view.plans, "BOTTOMLEFT", 0, -10)
+			view.sim:SetPoint("RIGHT", self, "RIGHT", -margin, 0)
+			view.sim.padFirst = true
+			Skin.Tooltip(view.sim, function() return (U.UsingPad and U.UsingPad()) and L.SIM_DESC_PAD or L.SIM_DESC end)
+			-- The level seen: arrows and the wheel.
+			local levelRow = CreateFrame("Frame", nil, self)
+			levelRow:SetHeight(22)
+			levelRow:SetPoint("TOPLEFT", view.sim, "BOTTOMLEFT", 0, -10)
+			levelRow:SetPoint("RIGHT", self, "RIGHT", -margin, 0)
+			local function Step(by) ns.SetViewLevel((ns.viewLevel or ns.TALENT_LAST_LEVEL) + by) end
+			local function Pad() return U.UsingPad and U.UsingPad() end
+			local down = Skin.GlyphButton(levelRow, "minus", 12, function() return Pad() and L.LEVEL_DOWN_PAD or L.LEVEL_DOWN end,
+				function() Step(IsShiftKeyDown() and -10 or -1) end)
+			down:SetPoint("LEFT")
+			view.level = Skin.Text(levelRow, "GameFontHighlightSmall", "text")
+			view.level:SetPoint("LEFT", down, "RIGHT", 6, 0)
+			local up = Skin.GlyphButton(levelRow, "plus", 12, function() return Pad() and L.LEVEL_UP_PAD or L.LEVEL_UP end,
+				function() Step(IsShiftKeyDown() and 10 or 1) end)
+			up:SetPoint("LEFT", view.level, "RIGHT", 6, 0)
+			-- (a controller has no Shift here: its left button jumps ten levels)
+			down.padAlt, down.padAltWord = function() Step(-10) end, L.PAD_TEN_LEVELS
+			up.padAlt, up.padAltWord = function() Step(10) end, L.PAD_TEN_LEVELS
+			levelRow:EnableMouseWheel(true)
+			levelRow:SetScript("OnMouseWheel", function(_, delta) Step(delta > 0 and 1 or -1) end)
+			Skin.Tooltip(levelRow, L.LEVEL_DESC)
+			-- The search.
+			view.search = Skin.CreateInput(self, nil, 40, { hint = L.SEARCH_HINT, onChange = function(box)
+				searched = box:GetText() or ""
+				ns.DrawOverlay()
+				ns.DrawTalentPanel()
+			end })
+			view.search:SetPoint("TOPLEFT", levelRow, "BOTTOMLEFT", 0, -8)
+			view.search:SetPoint("RIGHT", self, "RIGHT", -margin, 0)
+			-- The pages.
+			view.tabs = Skin.Tabs(self, {
+				{ "order", L.TAB_ORDER }, { "effects", L.TAB_EFFECTS }, { "build", L.TAB_BUILD }, { "compare", L.TAB_COMPARE }, { "plans", L.TAB_PLANS }, { "share", L.TAB_SHARE },
+			}, function(key)
+				tab = key
+				ns.DrawTalentPanel()
+			end)
+			view.tabs:SetPoint("TOPLEFT", view.search, "BOTTOMLEFT", 0, -12)
+			-- (six tabs in a narrow self, in ten languages: they come closer, inside it)
+			view.tabs.fit = self:GetWidth() - margin * 2
+			view.tabs:Layout()
+			view.tabs:Select(tab)
+			local rule = Skin.Rule(self)
+			if GameLook() then Skin.GameAtlas(rule, "Options_HorizontalDivider") end
+			-- (the game look: the game's tabs stand on it)
+			rule:SetPoint("TOPLEFT", view.tabs, "BOTTOMLEFT", 0, GameLook() and 0 or -2)
+			rule:SetPoint("RIGHT", self, "RIGHT", -margin, 0)
+			-- Each page's buttons, at the foot.
+			view.rows = {}
+			local function Row(key)
+				local row = CreateFrame("Frame", nil, self)
+				row:SetHeight(24)
+				row:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", margin, margin + 18)
+				row:SetPoint("RIGHT", self, "RIGHT", -margin, 0)
+				view.rows[key] = row
+				return row
+			end
+			local function Line(row, list)
+				local previous
+				for _, button in ipairs(list) do
+					button:ClearAllPoints()
+					if previous then button:SetPoint("LEFT", previous, "RIGHT", 6, 0) else button:SetPoint("LEFT", row, "LEFT") end
+					previous = button
+				end
+			end
+			local build = Row("build")
+			Line(build, {
+				Skin.SmallButton(build, L.PLAN_FROM_YOURS, function() ns.PlanFromYours() end, L.PLAN_FROM_YOURS_DESC),
+				Skin.SmallButton(build, L.PLAN_CLEAR, function() Skin.Ask(L.PLAN_CLEAR_ASK, function() ns.PlanClear() end) end),
+			})
+			local compare = Row("compare")
+			view.compareBox = Skin.Dropdown(compare, function()
+				local list = {}
+				for _, choice in ipairs(ns.CompareChoices()) do list[#list + 1] = { id = choice.key, label = choice.label } end
+				return list
+			end, function() return compareWith end, function(key)
+				compareWith = key
+				ns.DrawTalentPanel()
+			end, nil, 160, 260, L.COMPARE_DESC)
+			view.compareBox:SetHeight(22)
+			view.compareBox:SetPoint("LEFT", compare, "LEFT")
+			local plans = Row("plans")
+			plans:SetHeight(52)
+			view.tie = Skin.SmallButton(plans, L.PLAN_TIE, function() ns.TiePlanToSpec(not ns.PlanTiedTo()) end, L.PLAN_TIE_DESC)
+			local first = {
+				Skin.SmallButton(plans, L.PLAN_NEW, function() Skin.AskText(L.PLAN_NEW_ASK, "", function(name) ns.NewPlan(name, false) end, 40, true) end),
+				Skin.SmallButton(plans, L.PLAN_COPY, function() ns.NewPlan(L.PLAN_COPY_NAME:format(ns.CurrentPlan().name), true) end),
+				Skin.SmallButton(plans, L.PLAN_RENAME, function() Skin.AskText(L.PLAN_RENAME_ASK, ns.CurrentPlan().name, function(name) ns.RenamePlan(name) end, 40) end),
+			}
+			local second = {
+				Skin.SmallButton(plans, L.PLAN_NOTE, function() Skin.AskText(L.PLAN_NOTE_ASK, ns.CurrentPlan().note, function(note) ns.SetPlanNote(note) end, 200, true) end),
+				view.tie,
+				Skin.SmallButton(plans, L.PLAN_DELETE, function() Skin.Ask(L.PLAN_DELETE_ASK:format(ns.CurrentPlan().name), function() ns.DeletePlan() end) end),
+			}
+			Line(plans, first)
+			for _, button in ipairs(first) do button:SetPoint("TOP", plans, "TOP") end
+			local previous
+			for _, button in ipairs(second) do
+				button:ClearAllPoints()
+				if previous then button:SetPoint("LEFT", previous, "RIGHT", 6, 0) else button:SetPoint("BOTTOMLEFT", plans, "BOTTOMLEFT") end
+				previous = button
+			end
+			local share = Row("share")
+			share:SetHeight(52)
+			view.inspect = Skin.SmallButton(share, L.SHARE_COPY_INSPECTED, function()
+				if not ns.inspected then return end
+				ns.SetPlanSteps(ns.StepsFromRanks(ns.inspected.ranks))
+			end, L.SHARE_COPY_INSPECTED_DESC)
+			local shareFirst = {
+				Skin.SmallButton(share, L.SHARE_CODE, function() Skin.ShowCopy(L.SHARE_CODE_SAY, ns.PlanCode() or "") end),
+				Skin.SmallButton(share, L.SHARE_WOWHEAD, function() Skin.ShowCopy(L.SHARE_WOWHEAD_SAY, ns.PlanWowhead() or "") end),
+			}
+			local shareSecond = { Skin.SmallButton(share, L.SHARE_IMPORT, Import, L.SHARE_IMPORT_DESC), view.inspect }
+			Line(share, shareFirst)
+			for _, button in ipairs(shareFirst) do button:SetPoint("TOP", share, "TOP") end
+			previous = nil
+			for _, button in ipairs(shareSecond) do
+				button:ClearAllPoints()
+				if previous then button:SetPoint("LEFT", previous, "RIGHT", 6, 0) else button:SetPoint("BOTTOMLEFT", share, "BOTTOMLEFT") end
+				previous = button
+			end
+			Row("effects"):SetHeight(1)
+			Row("order"):SetHeight(1)
+			-- Where the figures come from, at the very foot.
+			view.honesty = Skin.Text(self, "GameTooltipTextSmall", "muted")
+			view.honesty:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", margin, margin)
+			view.honesty:SetPoint("RIGHT", self, "RIGHT", -margin, 0)
+			view.honesty:SetJustifyH("LEFT")
+			-- The page itself, scrolled by the wheel.
+			view.scroll = CreateFrame("ScrollFrame", nil, self)
+			view.scroll:SetPoint("TOPLEFT", rule, "BOTTOMLEFT", 0, -10)
+			view.scroll:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -margin, margin + 18 + 60)
+			view.content = CreateFrame("Frame", nil, view.scroll)
+			view.content:SetSize(self:GetWidth() - margin * 2, 20)
+			view.scroll:SetScrollChild(view.content)
+			view.body = Skin.Text(view.content, "GameTooltipText", "text")
+			view.body:SetPoint("TOPLEFT")
+			view.body:SetWidth(self:GetWidth() - margin * 2)
+			view.body:SetJustifyH("LEFT")
+			view.body:SetJustifyV("TOP")
+			view.body:SetSpacing(3)
+			view.orderRows = {}
+			-- (where a dragged row would go: a thin blue line between two rows)
+			view.dropLine = view.content:CreateTexture(nil, "OVERLAY")
+			view.dropLine:SetHeight(2)
+			view.dropLine:SetColorTexture(BLUE[1], BLUE[2], BLUE[3], 0.9)
+			view.dropLine:Hide()
+			view.scroll:EnableMouseWheel(true)
+			view.scroll:SetScript("OnMouseWheel", function(scroll, delta)
+				local most = math.max(0, (view.contentHeight or 0) - scroll:GetHeight())
+				scroll:SetVerticalScroll(math.max(0, math.min(most, scroll:GetVerticalScroll() - delta * 40)))
+			end)
+			-- A refusal said for a moment, under the simulate button.
+			view.said = Skin.Text(self, "GameFontHighlightSmall", "warn")
+			view.said:SetPoint("TOPLEFT", view.sim, "BOTTOMLEFT", 0, -2)
+			view.said:SetPoint("RIGHT", self, "RIGHT", -margin, 0)
+			view.said:SetJustifyH("LEFT")
+			view.said:Hide()
+			-- The guard, over the game's Apply button.
+			view.guard = Skin.Text(frame, "GameFontHighlightSmall", "warn")
+			if frame.ApplyButton then view.guard:SetPoint("BOTTOM", frame.ApplyButton, "TOP", 0, 6) end
+			view.guard:SetWidth(360)
+			view.guard:Hide()
+			self:HookScript("OnShow", function() ns.DrawTalentPanel() end)
+			self:HookScript("OnHide", function() if simulating then SetSimulating(false) end end)
+		end })
+	panel:HookScript("OnShow", function(self) self:SetScale(1) end)
 end
 
 -- The two buttons on the game's window: the calculator, simulate.
@@ -891,7 +922,7 @@ local function MakeButtons()
 		local settings = Settings()
 		if settings then settings.talentsPanel = true end
 		if panel:IsShown() then return Skin.Front and Skin.Front(panel) end
-		panel:Show()
+		ShowPanel()
 	end, L.CALC_BUTTON_DESC)
 	if frame.SearchBox then
 		open:SetPoint("RIGHT", frame.SearchBox, "LEFT", -18, 0)
@@ -917,7 +948,7 @@ function ns.AttachTalents()
 		frame.wandererCalc:SetShown(On())
 		if not On() then return panel:Hide() end
 		local settings = Settings()
-		if settings.talentsPanel ~= false then panel:Show() end
+		if settings.talentsPanel ~= false then ShowPanel() end
 		C_Timer.After(0, DrawAll)
 	end
 	frame:HookScript("OnShow", Shown)
@@ -952,7 +983,7 @@ function ns.OpenTalentCalculator()
 	if not (panel and frame and frame:IsVisible()) then return false end
 	local settings = Settings()
 	if settings then settings.talentsPanel = true end
-	panel:Show()
+	ShowPanel()
 	return true
 end
 

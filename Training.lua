@@ -651,6 +651,7 @@ end
 -- The last update, to undo it: { { slot, old, new } } (the buttons changed), cleared once undone or replaced.
 local lastUpdate
 local UNDO_FOR = 600 -- seconds the undo stays offered
+local SAME_VISIT = 60 -- seconds: ranks learned this close to each other are one update
 
 -- A spell put on a button (the spell in hand first: an empty hand would take the button away).
 local placing = false -- (Training's own hand: not you choosing a rank)
@@ -763,6 +764,40 @@ local function SeenBests()
 	return db.ranksSeen
 end
 
+-- Several ranks learned one after the other (a visit to the trainer) are one update: told in one notice, undone by
+-- one click. A button changed twice goes back to its first rank.
+local function GatherUpdate(done)
+	local last = lastUpdate
+	if not (last and last.auto and GetTime() - last.at < SAME_VISIT) then
+		last = { auto = true, changes = {}, macros = {} }
+		lastUpdate = last
+	end
+	last.at = GetTime()
+	for _, change in ipairs(done) do
+		local again
+		for _, known in ipairs(last.changes) do
+			if known.slot == change.slot and known.new == change.old then again = known end
+		end
+		if again then again.new = change.new else last.changes[#last.changes + 1] = change end
+	end
+end
+
+-- How many buttons, the spells they hold now, and the click that undoes it all.
+local function SayUpdate()
+	local update, names, named = lastUpdate, {}, {}
+	for _, change in ipairs(update.changes) do
+		if not named[change.new] then
+			named[change.new] = true
+			names[#names + 1] = ("%s (%s)"):format(Name(change.new) or ("#" .. change.new), RankText(change.new))
+		end
+	end
+	local count = #update.changes
+	W.Toast(count == 1 and L.RANKS_DONE_ONE or L.RANKS_DONE:format(count), table.concat(names, ", ") .. "\n" .. L.RANKS_AUTO_UNDO,
+		{ kicker = L.TITLE, duration = 8, kind = "trainingRanks", kindName = L.RANKS_AUTO, latest = true, hint = L.RANKS_UNDO_HINT,
+			onClick = function() if lastUpdate == update then ns.UndoRanks() end end,
+			still = function() return lastUpdate == update end })
+end
+
 function ns.AutoRanks()
 	local settings = ns.Settings()
 	if not (autoReady and settings and settings.ranksAuto ~= false and PlaceAction) or Fighting() then return end
@@ -772,10 +807,9 @@ function ns.AutoRanks()
 	local changed, done = UpdateButtons(function(spell) return not seen[spell.best] end)
 	for _, spell in ipairs(ns.OldRanks().spells) do seen[spell.best] = true end
 	if changed == 0 then return 0 end
-	lastUpdate = { at = GetTime(), changes = done, macros = {} }
+	GatherUpdate(done)
 	ns.RanksChanged()
-	W.Toast(changed == 1 and L.RANKS_DONE_ONE or L.RANKS_DONE:format(changed), L.RANKS_AUTO_UNDO,
-		{ kicker = L.TITLE, duration = 8, onClick = function() ns.UndoRanks() end, hint = L.RANKS_UNDO_HINT })
+	SayUpdate()
 	return changed
 end
 
@@ -787,7 +821,8 @@ function ns.StartAutoRanks()
 	for _, spell in ipairs(ns.OldRanks().spells) do seen[spell.best] = true end
 end
 
--- A lower rank you put on a bar yourself is kept at that rank (said once; the update's right click gives it back).
+-- A lower rank you put on a bar yourself is kept at that rank (said once; a click on the notice, or the update's right click,
+-- gives it back).
 local held, heldAt
 function ns.RankInHand()
 	if placing or not GetCursorInfo then return end
@@ -802,7 +837,9 @@ function ns.RankPlaced(slot)
 	held = nil
 	if not ns.BestRank(id) or ns.DB().keepRanks[id] then return false end
 	ns.KeepRank(id, true)
-	W.Print(((U.UsingPad and U.UsingPad()) and L.RANKS_KEPT_SAID_PAD or L.RANKS_KEPT_SAID):format(Name(id) or ("#" .. id), RankText(id)))
+	W.Toast(L.RANKS_KEPT_TITLE, ("%s (%s)"):format(Name(id) or ("#" .. id), RankText(id)), { kicker = L.TITLE, duration = 5,
+		kind = "trainingKept", kindName = L.RANKS_KEPT_TITLE, id = id, hint = L.RANKS_KEPT_LET,
+		onClick = function() ns.KeepRank(id, false) end, still = function() return ns.DB().keepRanks[id] == true end })
 	return true
 end
 
