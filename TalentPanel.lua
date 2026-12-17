@@ -502,7 +502,7 @@ local function OrderRow(index)
 	row:SetScript("OnLeave", function(self)
 		pointed = nil
 		if not (Pointed(self.up) or Pointed(self.down)) then Arrows(self, false) end
-		GameTooltip:Hide()
+		Skin.HideTip(self)
 		ns.DrawOverlay()
 	end)
 	view.orderRows[index] = row

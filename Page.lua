@@ -572,7 +572,7 @@ local function Tile(index)
 		end
 		Skin.ShowTip(self, lines, "ANCHOR_LEFT")
 	end)
-	tile:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	tile:SetScript("OnLeave", function(self) Skin.HideTip(self) end)
 	view.tiles[index] = tile
 	return tile
 end
