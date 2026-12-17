@@ -1,9 +1,15 @@
-# Wanderer Training 1.4.21
-
-### New
-- Hunters get a page for their pets' abilities: every rank, the beasts that teach it with their level and zone, what your pet already knows and which families can learn it. A click on a beast shows the way there (Wanderer Maps or the game's pin), its card opens in Wanderer Bestiary. Open it beside the trainer pin, from the options or with /wtraining pets.
+# Wanderer Training 1.4.24
 
 ### Changed
-- Tooltips go through Wanderer: the game's details of items and spells, Wanderer's words after them (needs Wanderer 1.4.163).
-### Fixed
-- Needs Wanderer 1.4.171: an older Wanderer is told instead of tooltips that silently go missing.
+- Its trainer window opens at class trainers with Naowh Training loaded too; the option that made way for it is gone.
+
+Fixed (controller)
+- The link back from the game's trainer window is reached. On the pets' page, only the beasts offer a choice with the top button. A plan's points say their arrows.
+
+### New
+- Its windows are resized by their corner (double click: the first size back), each character keeping its own. Their content follows: lists gain rows, columns take the room or give it, texts wrap.
+
+Changes
+- The ranks put on your bars during a visit to the trainer are told in one notice: how many buttons, which spells, and one click undoes them all.
+- A lower rank you put on a bar yourself is told by a notice instead of a line in the chat; a click on it gives the rank back to the updates.
+- Needs Wanderer 1.4.186: an older one is said.
