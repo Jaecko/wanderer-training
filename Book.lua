@@ -169,18 +169,39 @@ BINDING_HEADER_WANDERERTRAINING = "Wanderer Training"
 BINDING_NAME_WANDERERTRAINING_TOGGLE = L.TITLE
 function WandererTraining_Toggle() if ns.ready then ns.Toggle() end end -- (nothing before Init has passed Wanderer's check)
 
--- A new level: what it brings, said briefly (an option).
-local function LevelUp(level)
-	local settings = Settings()
-	if not (settings and settings.remind) then return end
-	local sums = ns.Build(level).sums
-	if sums.trainer.count > 0 then W.Toast(L.TITLE, L.REMIND_TEXT:format(sums.trainer.count, U.Coins(sums.trainer.price)), { kicker = "Wanderer", duration = 6 }) end
+-- Wanderer's card of a new level (API 35): what now waits at your trainer (its spells, their cost, the way there),
+-- and the talent your plan takes. Nothing to learn, no plan: no part.
+local function CardParts()
+	if not W.LevelCardPart then return end
+	W.LevelCardPart(function(level)
+		if not (ns.class and Settings()) then return nil end
+		local model = ns.Build(level)
+		local sum = model.sums.trainer
+		if sum.count <= 0 then return nil end
+		-- (the same spells as the sum: those of your ways, not set aside, taught by the trainer)
+		local icons = {}
+		for _, entry in ipairs(model.entries) do
+			if entry.kind == "spell" and entry.status == "now" and entry.counts and not entry.quest and not (entry.ignored or entry.offSpec) then
+				icons[#icons + 1] = { icon = entry.icon, spell = entry.id }
+			end
+		end
+		return { title = L.CARD_TRAINER_TITLE, icons = icons, text = L.CARD_TRAINER_TEXT:format(sum.count, U.Coins(sum.price)),
+			buttons = { { text = L.CARD_TRAINER_WAY, onClick = function() ns.PinClassTrainer() end },
+				{ text = L.CARD_TRAINER_LIST, onClick = function() ns.Open() end } } }
+	end, "trainer")
+	W.LevelCardPart(function(level)
+		if not Settings() then return nil end
+		local name, icon, rank, branch = ns.PlannedTalent(level)
+		if not name then return nil end
+		return { title = L.CARD_TALENT_TITLE, icons = { { icon = icon, tip = name } }, text = L.CARD_TALENT_TEXT:format(name, rank, branch),
+			buttons = { { text = L.CARD_TALENT_OPEN, onClick = function() ns.ToggleTalents() end } } }
+	end, "trainingTalent")
 end
 
 function ns.Init()
 	if not (W and W.RegisterExtension) then return end
 	-- (built on Wanderer's API 15: an older Wanderer is only asked to update, nothing of it is called)
-	if (W.API or 1) < 34 then return W.Print(L.NEEDS_WANDERER) end
+	if (W.API or 1) < 35 then return W.Print(L.NEEDS_WANDERER) end
 	refresh = U.Debounce(0.2, Refresh)
 	redraw = U.Debounce(0.2, function() ns.Draw(true) end)
 	W.RegisterExtension({
@@ -189,7 +210,7 @@ function ns.Init()
 		slash = "/wtraining",
 		title = L.ADDON,
 		news = L.NEWS_LINES,
-		defaults = { remind = false, trainer = true, talentsReminder = true, spellTips = true,
+		defaults = { trainer = true, talentsReminder = true, spellTips = true,
 			talentsPanel = true, talentsMarks = true, talentsGuard = true, ranksAuto = true },
 		launcher = { label = L.TITLE, open = function() ns.Toggle() end, attention = function() return ns.Attention() end,
 			summary = function() return ns.Summary() end },
@@ -207,9 +228,8 @@ function ns.Init()
 			o.Checkbox("training", "spellTips", L.SPELL_TIPS, L.SPELL_TIPS_DESC)
 			o.Checkbox("training", "ranksAuto", L.RANKS_AUTO, L.RANKS_AUTO_DESC)
 
-			-- (both notices of a new level together: what your trainer has, the talent your plan takes)
+			-- (a new level: the talent your plan takes, on Wanderer's card or in a notice)
 			o.Header(L.SECTION_AT_LEVEL)
-			o.Checkbox("training", "remind", L.REMIND, L.REMIND_DESC)
 			o.Checkbox("training", "talentsReminder", L.PLAN_REMIND, L.PLAN_REMIND_DESC)
 
 			o.Header(L.PLAN_TITLE)
@@ -294,7 +314,6 @@ function ns.Init()
 			if event == "SPELLS_CHANGED" then ns.TalentPanelEvent(event) end
 		elseif event == "PLAYER_LEVEL_UP" then
 			C_Timer.After(1, function()
-				LevelUp(tonumber(arg))
 				ns.TalentsAtLevel(tonumber(arg))
 			end)
 		elseif event == "CHARACTER_POINTS_CHANGED" or event == "TRAIT_CONFIG_UPDATED" then
@@ -304,6 +323,8 @@ function ns.Init()
 	end)
 	-- Wanderer's town card: the trainer's line (Town.lua).
 	if ns.InitTown then ns.InitTown() end
+	-- Wanderer's card of a new level: its parts.
+	CardParts()
 	ns.ready = true
 end
 

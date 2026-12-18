@@ -251,8 +251,8 @@ function ns.TalentsChanged()
 	if ns.DrawTalentsEverywhere then ns.DrawTalentsEverywhere() end
 end
 
--- At a new level with a point to spend: the talent the plan takes next, said once (after the fight).
-function ns.TalentsAtLevel(level)
+-- The talent your plan takes next at that level, a point to spend: its name, icon, rank and branch; nil else.
+function ns.PlannedTalent(level)
 	local settings = Settings()
 	if not (settings and settings.talentsReminder and level and level >= ns.TALENT_FIRST_LEVEL) then return end
 	local node, rank, at = ns.NextTalent()
@@ -262,6 +262,15 @@ function ns.TalentsAtLevel(level)
 	if free and free < 1 then return end
 	local name, icon = SpellOf(node)
 	local tree = ns.TalentTreeNow()
-	W.Toast(L.PLAN_TOAST:format(name or "?"), L.PLAN_TOAST_TEXT:format(rank, tree and tree.names[node.branch] or ""),
+	return name or "?", icon, rank, tree and tree.names[node.branch] or ""
+end
+
+-- At a new level with a point to spend: the talent the plan takes next, said once (after the fight). The card of
+-- the new level (Wanderer's) says it already when it is shown: no notice besides.
+function ns.TalentsAtLevel(level)
+	if W.LevelCardOn and W.LevelCardOn() then return end
+	local name, icon, rank, branch = ns.PlannedTalent(level)
+	if not name then return end
+	W.Toast(L.PLAN_TOAST:format(name), L.PLAN_TOAST_TEXT:format(rank, branch),
 		{ kicker = "Wanderer", duration = 8, icon = icon, wait = 120, latest = true, kind = "trainingTalents", onClick = function() ns.ToggleTalents() end, hint = L.PLAN_TOAST_HINT })
 end
