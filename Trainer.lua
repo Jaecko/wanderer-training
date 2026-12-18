@@ -22,8 +22,10 @@ local GAP = 30
 local SEARCH_ROOM = 34 -- the field to look for a spell, over the list
 local WAY = 30
 
-local window, list, view, reopen = nil, nil, {}, nil
-local atTrainer, mode, switching = false, "wanderer", false
+local window, list, view = nil, nil, {}
+local atTrainer, switching = false, false
+local swap -- the game's window and ours (the kit's swap, made at the start)
+local forced = false -- Wanderer's window asked for by its link, whatever the option says
 local rows, services = {}, {}
 local query = "" -- what is looked for (folded), "" for nothing
 local learned -- what the last purchase brought: { keys (name|rank of each asked), before (your gold), heard (spells learned) }
@@ -560,7 +562,7 @@ local function Create()
 		Build = function(self)
 			view.title = self.title
 			-- Your money, and the game's own window, on the right (the cross after them).
-			local game = Skin.SmallButton(self, L.GAME_WINDOW, function() ns.UseGameTrainer() end, L.GAME_WINDOW_DESC)
+			local game = Skin.SwapButton(self, swap, L.GAME_WINDOW_DESC)
 			if gameLook and self.help then game:SetPoint("RIGHT", self.help, "LEFT", -8, 0)
 			elseif gameLook then game:SetPoint("TOPRIGHT", self, "TOPRIGHT", -54, -3)
 			else game:SetPoint("TOPRIGHT", self, "TOPRIGHT", -(margin + 26), -margin + 2) end
@@ -651,7 +653,7 @@ local function Create()
 			self:HookScript("OnShow", function() ns.DrawTrainer() end)
 			-- Closed by hand (its cross, Escape): the trainer with it, as the game's window does.
 			self:HookScript("OnHide", function()
-				if switching or not atTrainer or mode ~= "wanderer" then return end
+				if switching or not atTrainer or not swap:Wanderer() then return end
 				-- (the game's filters and headers put back while the trainer still lists its services)
 				PutFiltersBack()
 				U.Safe(CloseTrainer)
@@ -670,70 +672,50 @@ end
 
 -- The game's window --------------------------------------------------------------------------------------------
 
+-- Out of sight while Wanderer's is used, back in its place otherwise: the kit's swap holds both sides, the link back
+-- (this visit only, nothing remembered) and the button in our window. Kept off-screen, not tucked: the game shows its
+-- trainer then asks ClassTrainerFrame:IsVisible() and closes the trainer when it is not (Blizzard_TrainerUI_Bootstrap,
+-- ClassTrainerFrame_Show); the frame also exists only once its addon loaded.
 local function GameFrame() return _G.ClassTrainerFrame end
 
-local placeGame
-local function PlaceGameWindow() if placeGame then placeGame() end end
 
-local hooked = false
-local function HookGameWindow()
-	local frame = GameFrame()
-	if hooked or not frame then return end
-	hooked = true
-	-- Kept off-screen, not tucked: the game shows its trainer then asks ClassTrainerFrame:IsVisible() and closes the trainer
-	-- when it is not (Blizzard_TrainerUI_Bootstrap, ClassTrainerFrame_Show); the frame also exists only once its addon loaded.
-	placeGame = Skin.AsideGameWindow(frame, function() return atTrainer and mode == "wanderer" end)
-end
-
--- The link beside the game's window, back to Wanderer's.
-local function Reopen()
-	if reopen or not GameFrame() then return reopen end
-	reopen = Skin.SmallButton(UIParent, L.ADDON, function() ns.UseWandererTrainer() end)
-	reopen:SetFrameStrata("HIGH")
-	reopen:Hide()
-	if Skin.PadLone then Skin.PadLone(reopen) end
-	return reopen
-end
-
--- (beside it)
-local function PlaceReopen()
-	reopen:ClearAllPoints()
-	reopen:SetPoint("TOPLEFT", GameFrame(), "TOPRIGHT", 6, -4)
-end
-
-function ns.UseGameTrainer()
-	mode = "game"
-	if window and window:IsShown() then
-		switching = true
-		window:Hide()
-		switching = false
-	end
-	PutFiltersBack()
-	PlaceGameWindow()
-	if Reopen() then
-		PlaceReopen()
-		reopen:Show()
-	end
-end
-
-function ns.UseWandererTrainer()
-	mode = "wanderer"
-	if reopen then reopen:Hide() end
+-- Wanderer's window: the game's filters read first, then shown (shown, it draws itself).
+local function OpenTrainer()
 	ShowEverything()
-	PlaceGameWindow()
 	if not window then Create() end
-	-- (shown, it draws itself)
 	if window:IsShown() then ns.DrawTrainer() else window:Show() end
+end
+
+local function MakeSwap()
+	swap = Skin.Swap({
+		frame = GameFrame,
+		wanted = function() return atTrainer and (forced or Replaces()) end,
+		choose = function() end,
+		-- (the link back only while Wanderer's trainer window is the one chosen in the settings: nothing to come back to otherwise)
+		linkWanted = function() return Replaces() end,
+		link = L.ADDON,
+		point = { "TOPLEFT", "TOPRIGHT", 6, -4 },
+		onGame = function()
+			forced = false
+			if window and window:IsShown() then
+				switching = true
+				window:Hide()
+				switching = false
+			end
+			PutFiltersBack()
+		end,
+		onWanderer = OpenTrainer,
+	})
 end
 
 local function Arrive()
 	atTrainer = true
 	learned = nil
 	learnedHere = false
-	HookGameWindow()
+	forced = false
+	swap:Start()
 	-- The game's window: the option off.
-	if not Replaces() then
-		mode = "game"
+	if not swap:Wanderer() then
 		if unclosed then
 			CloseHeaders(unclosed)
 			unclosed = nil
@@ -745,12 +727,7 @@ local function Arrive()
 		end)
 		return
 	end
-	ns.UseWandererTrainer()
-	-- (the game may show its own a moment later)
-	C_Timer.After(0, function()
-		HookGameWindow()
-		PlaceGameWindow()
-	end)
+	OpenTrainer()
 end
 
 -- Learned at the game's window, older ranks left on the bars: said once, the page updates them. Wanderer off: nothing said.
@@ -765,17 +742,10 @@ end
 
 -- Something went wrong in our window: the game's trainer window back in its place, ours away, for this visit.
 GiveBack = function(problem)
-	mode = "game"
-	if window and window:IsShown() then
-		switching = true
-		window:Hide()
-		switching = false
-	end
-	pcall(PutFiltersBack)
-	if reopen then reopen:Hide() end
-	pcall(PlaceGameWindow)
-	if GameFrame() then pcall(U.HideOffScreen, GameFrame(), false) end
+	-- (the swap's game side: our window hidden, the filters back, the game's window in its place)
+	if swap then pcall(swap.GameOnce, swap) end
 	local frame = GameFrame()
+	if frame then pcall(U.HideOffScreen, frame, false) end
 	if atTrainer and frame and not frame:IsShown() then
 		-- (a controller on: the frame's own Show, the game's panels opened by an addon cost it its interact target)
 		if ShowUIPanel and not (U.UsingPad and U.UsingPad()) then pcall(ShowUIPanel, frame) else frame:Show() end
@@ -789,19 +759,20 @@ ns.GiveBackTrainer = GiveBack -- (tests)
 local function Leave()
 	purchase = purchase + 1
 	buying = false
-	if learnedHere and mode == "game" then C_Timer.After(1, TellRanks) end
+	if learnedHere and not swap:Wanderer() then C_Timer.After(1, TellRanks) end
 	learnedHere = false
 	atTrainer = false
 	switching = true
 	if window then window:Hide() end
 	switching = false
-	if reopen then reopen:Hide() end
+	forced = false
+	swap:End()
 	PutFiltersBack()
 	U.HideOffScreen(GameFrame(), false)
-	mode = "wanderer"
 end
 
 function ns.InitTrainer()
+	MakeSwap()
 	local events = CreateFrame("Frame")
 	for _, event in ipairs({ "TRAINER_SHOW", "TRAINER_CLOSED", "TRAINER_UPDATE", "LEARNED_SPELL_IN_SKILL_LINE", "LEARNED_SPELL_IN_TAB" }) do pcall(events.RegisterEvent, events, event) end
 	events:SetScript("OnEvent", function(_, event)

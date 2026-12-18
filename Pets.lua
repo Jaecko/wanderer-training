@@ -46,12 +46,12 @@ local function Bestiary(id)
 end
 
 local function SpellName(id)
-	local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)
+	local name = U.SpellName(id)
 	if not name and ns.Ask then ns.Ask(id) end
 	return name
 end
 local function SpellIcon(id)
-	return C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id) or "Interface\\Icons\\INV_Misc_QuestionMark"
+	return U.SpellIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark"
 end
 
 -- Your pet: its family, level, and the training points left (nil: no pet of a hunter out).
