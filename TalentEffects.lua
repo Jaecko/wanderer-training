@@ -207,6 +207,7 @@ local function Has(lower, key)
 	end
 	return false
 end
+ns.WordsHave = Has -- (the characteristics' words too, TalentStats.lua)
 
 function ns.ChangeKind(words)
 	local lower = (words or ""):lower()

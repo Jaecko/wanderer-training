@@ -211,7 +211,7 @@ function ns.Init()
 		title = L.ADDON,
 		news = L.NEWS_LINES,
 		defaults = { trainer = true, talentsReminder = true, spellTips = true,
-			talentsPanel = true, talentsMarks = true, talentsGuard = true, ranksAuto = true },
+			talentsPanel = true, talentsMarks = true, talentsGuard = true, talentsStats = true, ranksAuto = true },
 		launcher = { label = L.TITLE, open = function() ns.Toggle() end, attention = function() return ns.Attention() end,
 			summary = function() return ns.Summary() end },
 		-- (Wanderer turned on or off: the book's button with it)
@@ -240,6 +240,7 @@ function ns.Init()
 			o.Checkbox("training", "talentsPanel", L.CALC_OPTION, L.CALC_OPTION_DESC)
 			o.Checkbox("training", "talentsMarks", L.MARKS_OPTION, L.MARKS_OPTION_DESC)
 			o.Checkbox("training", "talentsGuard", L.GUARD_OPTION, L.GUARD_OPTION_DESC)
+			o.Checkbox("training", "talentsStats", L.STATS_OPTION, L.STATS_OPTION_DESC)
 
 			-- (a hunter's pets: their abilities in a window of their own)
 			if ns.class == "HUNTER" and ns.TogglePets then

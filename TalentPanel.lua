@@ -626,6 +626,8 @@ function ns.HoverTalent(node)
 		view.tabs:Select(tab)
 	end
 	ns.DrawTalentPanel()
+	-- (the characteristics beside the tree, TalentStats.lua)
+	if ns.StatsHover then ns.StatsHover(node) end
 end
 
 -- A line said a few seconds under the panel.
@@ -967,6 +969,7 @@ function ns.AttachTalents()
 		end
 	end
 	ns.OnPlanChanged(DrawAll)
+	if ns.AttachStats then ns.AttachStats(frame) end
 	if frame:IsShown() then Shown() end
 end
 
