@@ -325,6 +325,23 @@ function ns.Init()
 	if ns.InitTown then ns.InitTown() end
 	-- Wanderer's card of a new level: its parts.
 	CardParts()
+	-- For Wanderer Outfits' sheet: whether a player's talents can go into your plan (your class, inspected), copying them
+	-- there (Undo brings yours back) with your calculator shown, or only showing it.
+	WandererTraining = {
+		CanCopy = function(unit)
+			local _, classFile = U.Safe(UnitClass, unit)
+			return ns.class ~= nil and U.Clean(classFile) == ns.class and not U.Clean(U.Safe(UnitIsUnit, unit, "player")) and true or false
+		end,
+		CopyTalents = function(unit)
+			ns.ReadInspected(unit)
+			local inspected = ns.inspected
+			if not (inspected and inspected.name == U.Clean(U.Safe(UnitName, unit))) then return false end
+			ns.SetPlanSteps(ns.StepsFromRanks(inspected.ranks))
+			ns.ShowOwnTalents()
+			return true
+		end,
+		OpenTalents = function() ns.ShowOwnTalents() end,
+	}
 	ns.ready = true
 end
 
