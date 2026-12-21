@@ -127,6 +127,7 @@ local function Draw()
 			button.edges.Color(1, 1, 1, 0.15)
 		end
 		local shown = math.max(have, plan)
+		button.shownRank = shown
 		button.rank:SetText(shown > 0 and (shown .. "/" .. node.most) or "")
 		if plan > have then button.rank:SetTextColor(PLANNED[1], PLANNED[2], PLANNED[3]) else button.rank:SetTextColor(Skin.COLORS.gold[1], Skin.COLORS.gold[2], Skin.COLORS.gold[3]) end
 		button:Show()
@@ -170,8 +171,9 @@ local function MakeButton()
 		local muted, blue = Skin.COLORS.muted, Skin.COLORS.blue
 		local help = (U.UsingPad and U.UsingPad()) and L.PLAN_TIP_PAD or L.PLAN_TIP
 		local extra = { { help, blue[1], blue[2], blue[3] } }
-		if self.node.spell and Skin.ShowGameTip then
-			Skin.ShowGameTip(self, { spell = self.node.spell }, "ANCHOR_RIGHT", extra)
+		-- (the words of the rank shown: yours or the plan's; none yet: its first rank)
+		if (self.node.entry or self.node.spell) and Skin.ShowGameTip then
+			Skin.ShowGameTip(self, { trait = self.node.entry, rank = math.max(1, self.shownRank or 0), spell = self.node.spell }, "ANCHOR_RIGHT", extra)
 		else
 			Skin.ShowTip(self, { { "\194\183", muted[1], muted[2], muted[3] }, extra[1] }, "ANCHOR_RIGHT")
 		end

@@ -109,8 +109,11 @@ local function Catcher(node)
 	catcher:SetScript("OnEnter", function(self)
 		ns.HoverTalent(self.node)
 		local extra = { { L.SIM_TIP, BLUE[1], BLUE[2], BLUE[3] } }
-		if self.node.spell and Skin.ShowGameTip then
-			Skin.ShowGameTip(self, { spell = self.node.spell }, "ANCHOR_RIGHT", extra)
+		-- (the words of the rank the plan reaches, or yours; none yet: its first rank)
+		if (self.node.entry or self.node.spell) and Skin.ShowGameTip then
+			local ranks = ns.PlanRanks(ns.PlanStepsSeen())
+			local rank = math.max(1, ranks[self.node.id] or 0, self.node.ranks or 0)
+			Skin.ShowGameTip(self, { trait = self.node.entry, rank = rank, spell = self.node.spell }, "ANCHOR_RIGHT", extra)
 		else
 			Skin.ShowTip(self, extra, "ANCHOR_RIGHT")
 		end
