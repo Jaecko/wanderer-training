@@ -17,7 +17,7 @@ local Safe, Clean = U and U.Safe, U and U.Clean
 ns.TAG_READ, ns.TAG_CALC, ns.TAG_UNKNOWN = "read", "calc", "unknown"
 
 local texts = {} -- "entry:rank" -> the talent's words at that rank
-local book -- spell name (lower case) -> spell id, your spellbook as last read
+local book -- spell name (accents and capitals aside) -> spell id, your spellbook as last read
 
 function ns.ForgetTalentTexts()
 	wipe(texts)
@@ -78,7 +78,8 @@ end
 
 -- The talent going from one rank to another: its words at the higher rank with each number that moves written
 -- "before → after" (gold), and the moves themselves ({ from, to, unit }). From rank 0, each number goes from 0.
-function ns.TalentChange(node, fromRank, toRank)
+-- down: the plan lowers it, each number written from the higher rank's to the lower's.
+function ns.TalentChange(node, fromRank, toRank, down)
 	local after = ns.TalentText(node, math.max(1, toRank))
 	if not after then return nil end
 	local afterNumbers = ns.TextNumbers(after)
@@ -90,7 +91,9 @@ function ns.TalentChange(node, fromRank, toRank)
 		if before ~= nil and before ~= number.value and toRank > (fromRank or 0) then
 			moves[#moves + 1] = { from = before, to = number.value, unit = number.unit, at = number.from }
 			pieces[#pieces + 1] = after:sub(last, number.from - 1)
-			pieces[#pieces + 1] = Skin.Colorize(Short(before) .. " → " .. Short(number.value), "gold")
+			local first, second = Short(before), Short(number.value)
+			if down then first, second = second, first end
+			pieces[#pieces + 1] = Skin.Colorize(first .. " → " .. second, "gold")
 			last = number.to + 1
 		end
 	end
@@ -111,9 +114,9 @@ local function ReadBook()
 			for index = offset + 1, offset + (Clean(info.numSpellBookItems) or 0) do
 				local item = Safe(spellBook.GetSpellBookItemInfo, index, Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player)
 				local id = type(item) == "table" and Clean(item.spellID)
-				local name = id and C_Spell and Clean(Safe(C_Spell.GetSpellName, id))
+				local name = U.SpellName(id)
 				if name and #name >= 3 and not (item.isPassive or (C_Spell.IsSpellPassive and Clean(Safe(C_Spell.IsSpellPassive, id)))) then
-					book[name:lower()] = id
+					book[U.Fold(name)] = id
 				end
 			end
 		end
@@ -123,15 +126,42 @@ end
 
 function ns.ForgetBook() book = nil end
 
--- The spells of your book a talent names, in the order they come in its words: { { id, name } }.
+-- Whether a character is a letter or a digit of a language that parts its words by spaces (Latin, Cyrillic: a
+-- Chinese or Korean name may touch the next word).
+local function Joined(char)
+	if not char then return false end
+	local byte = char:byte()
+	return char:find("^%w") ~= nil or (byte >= 195 and byte <= 197) or (byte >= 208 and byte <= 211)
+end
+
+-- The spells of your book a talent names, in the order they come in its words: { { id, name } }. A whole name only
+-- ("Heal" is not in "healed"), the longest first: a name inside a longer one found there ("Slam" in "Shield Slam")
+-- is not counted.
 function ns.SpellsTouched(node)
 	local words = ns.TalentText(node, node.most or 1)
 	if not words then return {} end
-	local lower = words:lower()
-	local found = {}
-	for name, id in pairs(book or ReadBook()) do
-		local at = lower:find(name, 1, true)
-		if at and id ~= node.spell then found[#found + 1] = { id = id, name = Clean(Safe(C_Spell.GetSpellName, id)) or name, at = at } end
+	local folded, names = U.Fold(words), {}
+	for name in pairs(book or ReadBook()) do names[#names + 1] = name end
+	table.sort(names, function(a, b)
+		if #a ~= #b then return #a > #b end
+		return a < b
+	end)
+	local found, taken = {}, {}
+	for _, name in ipairs(names) do
+		local first, last = folded:find(name, 1, true)
+		local at
+		while first do
+			local free = not (Joined(folded:sub(1, first - 1):match("[%z\1-\127\194-\244][\128-\191]*$"))
+				or Joined(folded:match("^[%z\1-\127\194-\244][\128-\191]*", last + 1)))
+			for _, range in ipairs(taken) do free = free and (last < range[1] or first > range[2]) end
+			if free then
+				taken[#taken + 1] = { first, last }
+				at = at or first
+			end
+			first, last = folded:find(name, last + 1, true)
+		end
+		local id = book[name]
+		if at and id ~= node.spell then found[#found + 1] = { id = id, name = U.SpellName(id) or name, at = at } end
 	end
 	table.sort(found, function(a, b) return a.at < b.at end)
 	return found
@@ -141,12 +171,12 @@ end
 function ns.TalentsNaming(word)
 	local found = {}
 	local tree = ns.TalentTreeNow()
-	word = (word or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+	word = U.Fold(word):gsub("^%s+", ""):gsub("%s+$", "")
 	if not tree or #word < 2 then return found end
 	for _, node in ipairs(tree.order) do
-		local words = ns.TalentText(node, node.most or 1) or ""
-		local name = node.spell and C_Spell and Clean(Safe(C_Spell.GetSpellName, node.spell)) or ""
-		if words:lower():find(word, 1, true) or name:lower():find(word, 1, true) then found[#found + 1] = node end
+		if U.Matches(ns.TalentText(node, node.most or 1), word, true) or U.Matches(U.SpellName(node.spell), word, true) then
+			found[#found + 1] = node
+		end
 	end
 	return found
 end
@@ -272,13 +302,14 @@ function ns.TalentEffect(node, fromRank, toRank)
 	if InCombatLockdown and InCombatLockdown() then return nil end
 	if not node or toRank == fromRank then return nil end
 	local low, high = math.min(fromRank, toRank), math.max(fromRank, toRank)
-	local change = ns.TalentChange(node, low, high)
+	local down = toRank < fromRank
+	local change = ns.TalentChange(node, low, high, down)
 	if not change then return nil end
 	local kind = ns.ChangeKind(change.words)
-	local result = { change = change, kind = kind, spells = {}, down = toRank < fromRank }
+	local result = { change = change, kind = kind, spells = {} }
 	-- (the first number that moves is the one the talent is about)
 	local move = change.moves[1]
-	if result.down and move then move = { from = move.to, to = move.from, unit = move.unit } end
+	if down and move then move = { from = move.to, to = move.from, unit = move.unit } end
 	for _, spell in ipairs(ns.SpellsTouched(node)) do
 		local line = ns.SpellEffect(ns.SpellNow(spell.id), kind, move)
 		result.spells[#result.spells + 1] = { id = spell.id, name = spell.name, lines = line and { line } or {} }

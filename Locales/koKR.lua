@@ -4,7 +4,7 @@ local _, ns = ...
 ns.LOCALES.koKR = {
 	TITLE = "수련",
 	ADDON = "Wanderer Training",
-	NEEDS_WANDERER = "Training에는 더 최신 Wanderer(1.4.240 이상)가 필요합니다: 업데이트하세요.",
+	NEEDS_WANDERER = "Training에는 더 최신 Wanderer(1.4.241 이상)가 필요합니다: 업데이트하세요.",
 	OPEN_DESC = "숙련가가 가르쳐 줄 것과 그 비용.",
 	HEADING = "숙련가가 가르쳐 줄 것",
 	TAB_TOOLTIP = "Wanderer Training: 숙련가가 가르쳐 줄 것과 그 비용. 클릭: 창 열기 또는 닫기.",
@@ -407,4 +407,8 @@ ns.LOCALES.koKR = {
 	STATS_C_PET = "소환수|야수|악마",
 	STATS_C_AFTER = "한 후|후에|할 때|때마다",
 	STATS_C_WHILE = "동안|중에는",
+	GUARD_MORE = "%s 외 %d개",
+	TOMES_NEXT = "다음 (%d)",
+	TOMES_FIRST = "처음으로",
+	PETS_HUNTERS = "사냥꾼 야수의 기술입니다. 이 캐릭터에게는 야수가 없습니다.",
 }

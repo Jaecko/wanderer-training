@@ -9,12 +9,19 @@ local L = ns.L
 
 local W = Wanderer
 local U = W and W.Util
+local Skin = W and W.Skin
 
 local HONORED = 6 -- the standing that takes 10 % off at a trainer (Forever)
 local DISCOUNT = 10
 
 -- Your settings of Wanderer Training (nil: Wanderer off).
 function ns.Settings() return W.Settings("training") end
+
+-- One of them changed by a click in a window: in every profile of this character, as the settings' own boxes do.
+function ns.KeepSetting(key, value)
+	local settings = ns.Settings()
+	if settings and settings[key] ~= value then W.ChangeEverywhere(function() settings[key] = value end) end
+end
 
 -- This character's choices: the ways played, what is set aside, what counts anyway, the tomes known, the ranks
 -- kept on its bars on purpose, the prices seen at its class trainer, its savings goal ({ name, amount, preset }).
@@ -240,23 +247,25 @@ ns.Ask = Ask
 local SKILL_SPELLS = { [40] = 2842 }
 local function SkillRank(skill)
 	local spell = SKILL_SPELLS[skill]
-	local name = spell and C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(spell)
-	if not (name and GetNumSkillLines and GetSkillLineInfo) then return nil end
-	for index = 1, (U.Clean(U.Safe(GetNumSkillLines)) or 0) do
-		local lineName, header, _, rank = U.Safe(GetSkillLineInfo, index)
-		if not U.Clean(header) and U.Clean(lineName) == name then return U.Clean(rank) or 0 end
-	end
-	if IsPlayerSpell and IsPlayerSpell(spell) then return nil end
-	return 0
+	local name = U.SpellName(spell)
+	if not name then return nil end
+	local rank = U.SkillRank(name)
+	-- (known, yet not in the list: its heading is folded)
+	if not rank and U.SpellKnown(spell) then return nil end
+	return rank or 0
+end
+
+local function Rank(id)
+	local sub = C_Spell and C_Spell.GetSpellSubtext and C_Spell.GetSpellSubtext(id)
+	return (sub and sub ~= "") and sub or nil
 end
 
 local function SpellText(id)
 	local name = U.SpellName(id)
 	if not name then Ask(id) end
-	local sub = C_Spell and C_Spell.GetSpellSubtext and C_Spell.GetSpellSubtext(id)
 	local icon = U.SpellIcon(id)
 	local link = C_Spell and C_Spell.GetSpellLink and C_Spell.GetSpellLink(id)
-	return name or ("#" .. id), (sub and sub ~= "") and sub or nil, icon or "Interface\\Icons\\INV_Misc_QuestionMark", link
+	return name or ("#" .. id), Rank(id), icon or "Interface\\Icons\\INV_Misc_QuestionMark", link
 end
 
 -- The list ---------------------------------------------------------------------------------------------------
@@ -317,9 +326,8 @@ function ns.BuildNow(level)
 			for _, need in ipairs(spell.skills or {}) do
 				local rank = SkillRank(need.skill)
 				if rank and rank < need.level then
-					local skillSpell = SKILL_SPELLS[need.skill]
 					entry.skill = need.level
-					entry.skillName = skillSpell and C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(skillSpell) or nil
+					entry.skillName = U.SpellName(SKILL_SPELLS[need.skill])
 				end
 			end
 			Settle(entry, level)
@@ -384,7 +392,7 @@ function ns.BuildNow(level)
 			if entry.status == "later" and entry.level == nextLevel then Add(sums.next, entry) end
 		end
 	end
-	return { entries = entries, unsure = unsure, next = nextLevel, sums = sums, level = level }
+	return { entries = entries, unsure = unsure, next = nextLevel, sums = sums }
 end
 
 -- Set aside, taken back; counted anyway, no longer.
@@ -442,11 +450,8 @@ local function Following()
 	return following
 end
 
-local function Name(id) return C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id) or nil end
-local function Rank(id)
-	local sub = C_Spell and C_Spell.GetSpellSubtext and C_Spell.GetSpellSubtext(id)
-	return (sub and sub ~= "") and sub or nil
-end
+local Name = U and U.SpellName
+
 -- A spell's rank in the data, counted along its requirements of the same name (Primal Bite: the talent is rank 1,
 -- the trainer's first is rank 2); nil while its name is not known. Matches the number of the trainer's "Rank 2".
 function ns.RankNumber(id)
@@ -582,23 +587,23 @@ local function ScanMacros(note)
 	return macros
 end
 
-local scanned -- { count (the buttons to update), kept (the buttons kept), spells = { { id, best, slots, kept } },
+local scanned -- { count (the buttons to update), spells = { { id, best, slots, kept } },
 -- macros (ScanMacros'), macroCount (those that can be rewritten) }
-local listeners = {}
+local ranks = U and U.Signal and U.Signal() -- (an older core may have none: Init says to update it)
 
 -- Read again at the next look; the places that show it told (a moment after: many changes come at once).
-local tell = U and U.Debounce(0.2, function() for _, fn in ipairs(listeners) do fn() end end)
+local tell = ranks and U.Debounce(0.2, ranks.Fire)
 function ns.RanksChanged()
 	scanned = nil
 	if tell then tell() end
 end
-function ns.OnRanksChanged(fn) listeners[#listeners + 1] = fn end
+function ns.OnRanksChanged(fn) ranks.On(fn) end
 
 function ns.OldRanks()
 	if scanned then return scanned end
 	local db = ns.DB()
 	local bySpell, spells = {}, {}
-	local count, kept = 0, 0
+	local count = 0
 	local function Spell(id, best)
 		local spell = bySpell[id]
 		if not spell then
@@ -615,7 +620,7 @@ function ns.OldRanks()
 			if best then
 				local spell = Spell(id, best)
 				spell.slots[#spell.slots + 1] = slot
-				if spell.kept then kept = kept + 1 else count = count + 1 end
+				if not spell.kept then count = count + 1 end
 			end
 		end
 	end
@@ -624,7 +629,7 @@ function ns.OldRanks()
 	local macroCount = 0
 	for _, macro in ipairs(macros) do if macro.fits then macroCount = macroCount + 1 end end
 	table.sort(spells, function(a, b) return (Name(a.id) or "") < (Name(b.id) or "") end)
-	scanned = { count = count, kept = kept, spells = spells, macros = macros, macroCount = macroCount }
+	scanned = { count = count, spells = spells, macros = macros, macroCount = macroCount }
 	return scanned
 end
 
@@ -754,6 +759,10 @@ local function SeenBests()
 	db.ranksSeen = type(db.ranksSeen) == "table" and db.ranksSeen or {}
 	return db.ranksSeen
 end
+local function SeeBests()
+	local seen = SeenBests()
+	for _, spell in ipairs(ns.OldRanks().spells) do seen[spell.best] = true end
+end
 
 -- Several ranks learned one after the other (a visit to the trainer) are one update: told in one notice, undone by
 -- one click. A button changed twice goes back to its first rank.
@@ -792,11 +801,13 @@ end
 function ns.AutoRanks()
 	local settings = ns.Settings()
 	if not (autoReady and settings and settings.ranksAuto ~= false and PlaceAction) or Fighting() then return end
-	if (U.IsSkipping and U.IsSkipping()) or (GetCursorInfo and GetCursorInfo()) then return end
+	if GetCursorInfo and GetCursorInfo() then return end
 	scanned = nil
+	-- (Shift lets these ranks pass for good, not until the next event)
+	if U.IsSkipping() then return SeeBests() end
 	local seen = SeenBests()
 	local changed, done = UpdateButtons(function(spell) return not seen[spell.best] end)
-	for _, spell in ipairs(ns.OldRanks().spells) do seen[spell.best] = true end
+	SeeBests()
 	if changed == 0 then return 0 end
 	GatherUpdate(done)
 	ns.RanksChanged()
@@ -808,21 +819,20 @@ end
 function ns.StartAutoRanks()
 	autoReady = true
 	scanned = nil
-	local seen = SeenBests()
-	for _, spell in ipairs(ns.OldRanks().spells) do seen[spell.best] = true end
+	SeeBests()
 end
 
 -- A lower rank you put on a bar yourself is kept at that rank (said once; a click on the notice, or the update's right click,
 -- gives it back).
 local held, heldAt
 function ns.RankInHand()
-	if placing or not GetCursorInfo then return end
+	if placing or not (GetCursorInfo and ns.Settings()) then return end
 	local kind, _, _, id = GetCursorInfo()
 	if kind == "spell" and id then held, heldAt = id, GetTime() end
 end
 
 function ns.RankPlaced(slot)
-	if placing or not (held and GetActionInfo and type(slot) == "number") then return false end
+	if placing or not (held and GetActionInfo and type(slot) == "number" and ns.Settings()) then return false end
 	local kind, id = GetActionInfo(slot)
 	if kind ~= "spell" or id ~= held or GetTime() - heldAt > 2 then return false end
 	held = nil
@@ -840,7 +850,6 @@ function ns.TakeRank(id)
 	Pickup(id)
 end
 
--- The lines of the tooltip: each spell, its rank on your bars and the best you know, kept or not.
 -- (nothing old left on the bars nor in the macros)
 local function NothingOld()
 	local old = ns.OldRanks()
@@ -850,13 +859,14 @@ end
 -- The lines of the tooltip: each spell, its rank on your bars and the best you know, kept or not; then each macro
 -- and what it will name.
 function ns.RanksTooltip()
-	if NothingOld() and ns.CanUndoRanks() then return { L.RANKS_UNDO, { L.RANKS_UNDO_HINT, 1, 1, 1 } } end
+	local function Line(text, role) return { text, Skin.RGB(role) } end
+	if NothingOld() and ns.CanUndoRanks() then return { L.RANKS_UNDO, Line(L.RANKS_UNDO_HINT, "text") } end
 	local lines = { L.RANKS_TITLE }
 	for _, spell in ipairs(ns.OldRanks().spells) do
 		if spell.slots[1] then
 			local text = L.RANKS_LINE:format(Name(spell.id) or ("#" .. spell.id), RankText(spell.id), RankText(spell.best))
 			if spell.kept then text = text .. "  (" .. L.RANKS_KEPT .. ")" end
-			lines[#lines + 1] = spell.kept and { text, 0.6, 0.57, 0.5 } or { text, 1, 1, 1 }
+			lines[#lines + 1] = Line(text, spell.kept and "muted" or "text")
 		end
 	end
 	for _, macro in ipairs(ns.OldRanks().macros or {}) do
@@ -864,17 +874,13 @@ function ns.RanksTooltip()
 			local text = L.MACROS_LINE:format(macro.name, (Name(swap.id) or ("#" .. swap.id)) .. " " .. RankText(swap.id), RankText(swap.best))
 			if macro.shared then text = text .. "  (" .. L.MACROS_SHARED .. ")" end
 			if not macro.fits then text = text .. "  (" .. L.MACROS_TOO_LONG .. ")" end
-			lines[#lines + 1] = macro.fits and { text, 1, 1, 1 } or { text, 0.6, 0.57, 0.5 }
+			lines[#lines + 1] = Line(text, macro.fits and "text" or "muted")
 		end
 	end
 	lines[#lines + 1] = { " " }
-	lines[#lines + 1] = { (U.UsingPad and U.UsingPad()) and L.RANKS_HINT_PAD or L.RANKS_HINT, 0.6, 0.57, 0.5 }
-	if (ns.OldRanks().macros or {})[1] then lines[#lines + 1] = { L.MACROS_HINT, 0.6, 0.57, 0.5 } end
-	if Fighting() then
-		-- (the "bad" role follows the colour vision; an older core has none to hand)
-		local bad = W and W.Skin and W.Skin.COLORS and W.Skin.COLORS.bad
-		lines[#lines + 1] = bad and { L.RANKS_COMBAT, bad[1], bad[2], bad[3] } or { L.RANKS_COMBAT, 1, 0.45, 0.35 }
-	end
+	lines[#lines + 1] = Line(U.UsingPad() and L.RANKS_HINT_PAD or L.RANKS_HINT, "muted")
+	if (ns.OldRanks().macros or {})[1] then lines[#lines + 1] = Line(L.MACROS_HINT, "muted") end
+	if Fighting() then lines[#lines + 1] = Line(L.RANKS_COMBAT, "bad") end
 	return lines
 end
 
@@ -890,7 +896,8 @@ function ns.RanksMenu(owner)
 			end }
 	end
 	if not rows[1] then return end
-	return W.Skin.ActionCard(owner, { title = L.RANKS_KEEP_TITLE, rows = rows, foot = (U.UsingPad and U.UsingPad()) and L.RANKS_FORGET_DESC_PAD or L.RANKS_FORGET_DESC, width = 280 })
+	return Skin.ActionCard(owner, { title = L.RANKS_KEEP_TITLE, rows = rows, foot = U.UsingPad() and L.RANKS_FORGET_DESC_PAD or L.RANKS_FORGET_DESC,
+		width = math.floor(310 * Skin.TextScale()) })
 end
 
 -- Whether the line offers to undo (nothing old left, the last update still undoable).
@@ -974,7 +981,7 @@ end
 -- ({ r, g, b }, 0 to 1).
 function ns.GainText(gain, quiet, bright)
 	if not gain then return nil end
-	local arrow = W.Skin.GlyphText("chevron", quiet, 10)
+	local arrow = Skin.GlyphText("chevron", quiet, 10)
 	return U.Colorize(gain[1], quiet[1], quiet[2], quiet[3]) .. " " .. arrow .. " " .. U.Colorize(gain[2], bright[1], bright[2], bright[3])
 end
 
@@ -1002,14 +1009,14 @@ end
 -- rank, its level and price (the trainer's once seen there); a rank not learned yet, the price seen at your
 -- trainer; a spell outside what you play, why, in one line. Lines added only, out of a fight.
 
-local QUIET = (Wanderer and Wanderer.Skin and Wanderer.Skin.COLORS.muted) or { 0.64, 0.6, 0.52 }
+local QUIET = (Skin and Skin.COLORS.muted) or { 0.64, 0.6, 0.52 }
 
 -- The lines for a spell: { { text, r, g, b } } (nil: nothing to say).
 function ns.SpellTipLines(id)
 	local spell = id and ns.byId[id]
 	if not spell or spell.quest then return nil end
 	local lines = {}
-	local gold = W.Skin.COLORS.gold
+	local gold = Skin.COLORS.gold
 	local function Add(text, color) lines[#lines + 1] = { text, color[1], color[2], color[3] } end
 	if ns.Learned(id) then
 		local after = ns.NextRank(id)
@@ -1045,6 +1052,7 @@ function ns.InitSpellTips()
 		if (tooltip.IsForbidden and tooltip:IsForbidden()) or U.IsComparisonTooltip(tooltip) then return end
 		local ok, lines = U.Try(ns.SpellTipLines, U.Clean(data.id))
 		if not (ok and lines) then return end
+		U.TooltipBlock(tooltip)
 		for _, line in ipairs(lines) do tooltip:AddLine(line[1], line[2], line[3], line[4], true) end
 		U.ShowTooltipAgain(tooltip)
 	end)

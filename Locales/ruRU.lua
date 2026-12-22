@@ -4,7 +4,7 @@ local _, ns = ...
 ns.LOCALES.ruRU = {
 	TITLE = "Обучение",
 	ADDON = "Wanderer Training",
-	NEEDS_WANDERER = "Training нужен более новый Wanderer (1.4.240 или новее): обновите его.",
+	NEEDS_WANDERER = "Training нужен более новый Wanderer (1.4.241 или новее): обновите его.",
 	OPEN_DESC = "Чему вас научат наставники и сколько это будет стоить.",
 	HEADING = "Чему вас научат наставники",
 	TAB_TOOLTIP = "Wanderer Training: чему вас научат наставники и сколько это будет стоить. Щелчок: открыть или закрыть окно.",
@@ -407,4 +407,8 @@ ns.LOCALES.ruRU = {
 	STATS_C_PET = "питом|демон|прислужник",
 	STATS_C_AFTER = "после|когда|каждый раз",
 	STATS_C_WHILE = "пока|во время",
+	GUARD_MORE = "%s и ещё %d",
+	TOMES_NEXT = "Далее (%d)",
+	TOMES_FIRST = "Вернуться к началу",
+	PETS_HUNTERS = "Это умения питомцев охотника: у этого персонажа их нет.",
 }

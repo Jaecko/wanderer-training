@@ -13,7 +13,6 @@ local W = Wanderer
 local U = W and W.Util
 local Skin = W and W.Skin
 
-local GAME_TOP = 30 -- (the game look: the page right under the line of the cog)
 local CONTENT_H = 600
 local SEARCH_ROOM = 34
 local LEFT_W = 270 -- (the abilities' width at first, a share of the width after)
@@ -105,8 +104,8 @@ end
 local function Where(beast)
 	local area, x, y, wx, wy, continent = beast[6], beast[7], beast[8], beast[9], beast[10], beast[11]
 	if not (area and x and y) then return nil end
-	local map = U.MapOfArea and U.MapOfArea(area)
-	if wx and wy and continent and U.WorldToMap then
+	local map = U.MapOfArea(area)
+	if wx and wy and continent then
 		local found, mx, my = U.WorldToMap(continent, wx, wy, map)
 		if found and mx then return found, mx, my end
 	end
@@ -195,10 +194,10 @@ end
 
 -- (looked for: the ability's name, or a beast that teaches it)
 local function Matches(item)
-	if query == "" or ns.Found(item.name, query) then return true end
+	if query == "" or U.Matches(item.name, query, true) then return true end
 	for _, state in ipairs(item.ranks) do
 		for _, id in ipairs(state.rank.beasts) do
-			if ns.Found(BeastName(id), query) then return true end
+			if U.Matches(BeastName(id), query, true) then return true end
 		end
 	end
 	return false
@@ -247,7 +246,7 @@ local function BuildRight(item)
 			if beast then
 				local name = BeastName(id)
 				local kind = KindWord(beast[5])
-				local zone = beast[6] and U.AreaName and U.AreaName(beast[6]) or ""
+				local zone = beast[6] and U.AreaName(beast[6]) or ""
 				local levels = beast[2] == beast[3] and tostring(beast[2]) or (beast[2] .. "-" .. beast[3])
 				local family = FamilyName(beast[4])
 				rightRows[#rightRows + 1] = { name = name .. (kind and ("   " .. Muted(kind)) or ""), icon = ICON_BEAST, indent = 14, beast = id, title = name,
@@ -269,7 +268,7 @@ local function DrawLeft()
 	for index, line in ipairs(left.rows) do
 		local row = leftRows[index + offset]
 		line:Fill(row, row ~= nil and row.key == selected, nil, row and row.chip, row and row.tone)
-		ns.MarkFound(line, row ~= nil and row.item ~= nil and query ~= "" and ns.Found(row.item.name, query))
+		ns.MarkFound(line, row ~= nil and row.item ~= nil and query ~= "" and U.Matches(row.item.name, query, true))
 	end
 	left.empty:SetText(L.SEARCH_NONE)
 	left.empty:SetShown(#leftRows == 0)
@@ -282,7 +281,7 @@ local function DrawRight()
 		local row = rightRows[index + offset]
 		line:Fill(row, false, row and row.values, row and row.chip, row and row.tone)
 		ns.ShowMore(line, row ~= nil and row.beast ~= nil)
-		ns.MarkFound(line, row ~= nil and row.beast ~= nil and query ~= "" and ns.Found(row.plain, query))
+		ns.MarkFound(line, row ~= nil and row.beast ~= nil and query ~= "" and U.Matches(row.plain, query, true))
 		ns.HoverRow(line)
 	end
 end
@@ -406,7 +405,7 @@ end
 
 local function Create()
 	local margin = Skin.Margin() + 8
-	local top = (Skin.GameWindows and Skin.GameWindows()) and GAME_TOP or (margin + 44)
+	local top = Skin.GameWindows() and ns.GAME_TOP or (margin + 44)
 	window = Skin.Window({ name = "WandererTrainingPets", title = L.PETS_TITLE, settings = "ext:training", help = L.PETS_HELP,
 		point = { "CENTER", UIParent, "CENTER", 0, 20 }, save = "trainingPetsPos",
 		key = "trainingPets", width = RIGHT_X + RIGHT_W + margin * 2, height = CONTENT_H + top + margin,
@@ -482,7 +481,7 @@ local function Create()
 						if mouse == "RightButton" then return Menu(row) end
 						if not GoTo(row) then Menu(row) end
 					elseif row.trainer and mouse == "LeftButton" then
-						if not ns.PinClassTrainer() then W.Print(L.PIN_FAILED) end
+						ns.PinClassTrainer()
 					end
 				end,
 				onDraw = DrawRight,
@@ -504,14 +503,7 @@ local function Create()
 			end)
 		end,
 		Layout = function(self, width, height)
-			local game = Skin.GameWindows and Skin.GameWindows()
-			local spare = game and GAME_TOP or self.bodyTop
-			self.sub:ClearAllPoints()
-			if game then self.sub:SetPoint("LEFT", self, "TOPLEFT", self.margin, -14)
-			else self.sub:SetPoint("BOTTOMLEFT", self.title, "BOTTOMRIGHT", 10, 1) end
-			self.content:ClearAllPoints()
-			self.content:SetPoint("TOPLEFT", self, "TOPLEFT", self.margin, -spare)
-			self.content:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -self.margin, self.margin)
+			local spare = ns.PlaceHeading(self)
 			local wide, tall = width - 2 * self.margin, height - spare - self.margin
 			view.height = tall
 			local least = LEFT_LEAST
@@ -553,9 +545,10 @@ end
 -- Opening ---------------------------------------------------------------------------------------------------------------
 
 function ns.TogglePets()
-	if not Hunter() then return end
 	if window and window:IsShown() then return window:Hide() end
-	if not ns.Settings() then return W.Print(L.EXT_TURNED_OFF:format(L.TITLE)) end
+	if not ns.Settings() then return ns.SayOff() end
+	-- (typed by another class)
+	if not Hunter() then return W.Print(L.PETS_HUNTERS) end
 	if not window then Create() end
 	window:Open()
 end

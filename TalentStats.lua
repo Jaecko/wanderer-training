@@ -257,7 +257,7 @@ function ns.TalentStats(node, fromRank, toRank, now)
 		end
 	end
 	-- What follows from the main characteristics, by the classic rules (only what you have).
-	if next(main) and W.StatsDerived then
+	if next(main) then
 		local derived, partial = W.StatsDerived(ns.class, now, main, { level = Number(Safe(UnitLevel, "player")) or 0, cat = now.cat, mana = now.mana ~= nil })
 		for key, value in pairs(derived or {}) do
 			if now[key] ~= nil then Add(key, value) end
@@ -327,7 +327,6 @@ local function Draw()
 		if value ~= nil then
 			shown = shown + 1
 			local row = Row(shown)
-			row.key = key
 			row.label:SetText(L[WORDS[key]])
 			row.now:SetText(Figure(key, value))
 			local delta = deltas[key]
@@ -401,15 +400,8 @@ local function Place(self)
 			self:ClearAllPoints()
 			self:SetPoint("TOPRIGHT", calc, "TOPLEFT", -gap, 0)
 			self:SetPoint("BOTTOMRIGHT", calc, "BOTTOMLEFT", -gap, 0)
-		elseif self.gameArt and self.side ~= "center" then
-			-- (the game look, no game's bar over it: the bar level with the top of the game's talents)
-			local drop = Skin.GAME_BAR or 22
-			local points = {}
-			for index = 1, self:GetNumPoints() do points[index] = { self:GetPoint(index) } end
-			self:ClearAllPoints()
-			for _, point in ipairs(points) do
-				self:SetPoint(point[1], point[2], point[3], point[4], point[5] - (point[1]:find("^TOP") and drop or 0))
-			end
+		elseif self.side ~= "center" then
+			ns.LevelWithTalents(self)
 		end
 	end
 	if self.grip then self.grip:Corner(self:Corner()) end
@@ -421,8 +413,7 @@ local function MakeSheet()
 		settings = "ext:training", help = L.STATS_HELP, sounds = false, gap = 6,
 		key = "talentStats", still = "height", width = 360, height = 600, minWidth = 320, maxWidth = 520,
 		onClose = function(self)
-			local settings = Settings()
-			if settings then settings.talentsStatsOpen = false end
+			ns.KeepSetting("talentsStatsOpen", false)
 			self:Hide()
 		end,
 		Place = Place,
@@ -446,19 +437,12 @@ local function MakeSheet()
 			view.honesty:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", margin, margin)
 			view.honesty:SetJustifyH("LEFT")
 			view.honesty:SetText(L.STATS_SOURCE)
-			view.scroll = CreateFrame("ScrollFrame", nil, self)
-			view.content = CreateFrame("Frame", nil, view.scroll)
-			view.content:SetSize(200, 20)
-			view.scroll:SetScrollChild(view.content)
+			view.scroll = Skin.Scroller(self)
+			view.content = view.scroll.canvas
 			view.notes = Skin.Text(view.content, "GameFontHighlightSmall", "text")
 			view.notes:SetJustifyH("LEFT")
 			view.notes:SetJustifyV("TOP")
 			view.notes:SetSpacing(3)
-			view.scroll:EnableMouseWheel(true)
-			view.scroll:SetScript("OnMouseWheel", function(scroll, delta)
-				local most = math.max(0, (view.contentHeight or 0) - scroll:GetHeight())
-				scroll:SetVerticalScroll(math.max(0, math.min(most, scroll:GetVerticalScroll() - delta * 40)))
-			end)
 			-- (Shift over a talent: every rank; your gear or a form changed: read again)
 			for _, event in ipairs({ "MODIFIER_STATE_CHANGED", "UNIT_STATS", "UNIT_MAXHEALTH", "UNIT_MAXPOWER", "PLAYER_EQUIPMENT_CHANGED",
 				"UPDATE_SHAPESHIFT_FORM", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED" }) do
@@ -467,11 +451,12 @@ local function MakeSheet()
 			self:SetScript("OnEvent", function(_, event, unit)
 				if not self:IsShown() then return end
 				if event == "MODIFIER_STATE_CHANGED" then return hovered and Draw() end
-				if unit and unit ~= "player" then return end
+				-- (the gear's event names a slot, not a unit)
+				if event:find("^UNIT_") and unit ~= "player" then return end
 				Refresh()
 			end)
 		end,
-		Layout = function(self, width, height)
+		Layout = function(self, width)
 			if not view then return end
 			local margin = self.margin
 			local inner = width - margin * 2
@@ -494,7 +479,6 @@ local function MakeSheet()
 			view.scroll:ClearAllPoints()
 			view.scroll:SetPoint("TOPLEFT", self, "TOPLEFT", margin, -(top + row))
 			view.scroll:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -margin, margin + honestyHeight + 8)
-			view.content:SetWidth(inner)
 			-- (a long name on two lines rather than cut: its row grows)
 			local y = 0
 			for index, line in ipairs(view.rows) do
@@ -521,25 +505,21 @@ local function MakeSheet()
 			view.notes:SetWidth(inner)
 			local notesHeight = (view.notes:GetText() or "") ~= "" and math.max(12, U.Measure(view.notes, "GetStringHeight", 12)) or 1
 			view.notes:SetHeight(notesHeight)
-			view.contentHeight = listHeight + 10 + notesHeight
-			view.content:SetHeight(math.max(20, view.contentHeight))
-			local most = math.max(0, view.contentHeight - (height - top - row - margin * 2 - honestyHeight - 8))
-			view.scroll:SetVerticalScroll(math.min(view.scroll:GetVerticalScroll(), most))
+			view.scroll:SetTotal(listHeight + 10 + notesHeight)
 		end })
 	sheet:HookScript("OnShow", function(self) self:SetScale(1) end)
 end
 
 local function OpenSheet()
 	if not sheet then return end
-	local settings = Settings()
-	if settings then settings.talentsStatsOpen = true end
-	if sheet:IsShown() then return Skin.Front and Skin.Front(sheet) end
+	ns.KeepSetting("talentsStatsOpen", true)
+	if sheet:IsShown() then return Skin.Front(sheet) end
 	sheet:Open()
 end
 
 -- Attached with the calculator (TalentPanel.lua), once the game's talent window exists.
 function ns.AttachStats(talents)
-	if button or not (talents and Skin and Skin.Window) then return end
+	if button or not talents then return end
 	frame = talents
 	MakeSheet()
 	button = Skin.GameButton(frame, nil, L.STATS_BUTTON, OpenSheet, L.STATS_BUTTON_DESC)

@@ -16,9 +16,10 @@ local CELL, GAP = 36, 10 -- a talent's square, the room around it (at first; bot
 local STEP = CELL + GAP
 local STEP_LEAST, STEP_MOST = 34, 76 -- the squares' pitch, at the least and the most
 local BRANCH_GAP = 28
+local CLASSIC_COLUMNS, CLASSIC_TIERS = { 4, 4, 4 }, 7 -- (the window's bounds before the game gives its tree)
 local TOP_ROOM = 26 -- (the branches' names over the squares)
 local FOOT_ROOM = 160 -- (what the window holds besides the branches: heading, plan line, buttons)
-local GAME_TOP = 8 -- (the game look: the branches' names on the line of the "?")
+local GAME_TOP = 30 -- (the game look: the branches' names under the line of the "?" and the cog)
 local PLANNED = Skin.COLORS.blue
 
 local window, view
@@ -46,8 +47,11 @@ local function Place()
 	local columns, tiers = U.TreeSpan(tree.nodes)
 	local shrink = window.gameShrink or 0
 	-- (the plan's line as wide as the window, wrapping: never past it)
-	view.footer:SetWidth(math.max(60, window:GetWidth() - window.margin * 2 - 8))
-	local footer = view.footer:IsShown() and U.Measure(view.footer, "GetStringHeight", 14) or 0
+	local function FootHeight(indent)
+		view.footer:SetWidth(math.max(60, window:GetWidth() - window.margin * 2 - 8 - indent))
+		return view.footer:IsShown() and U.Measure(view.footer, "GetStringHeight", 14) or 0
+	end
+	local footer = FootHeight(0)
 	local roomW = window:GetWidth() - Skin.Margin() * 2 - 16
 	local roomH = window:GetHeight() - FOOT_ROOM + shrink - math.max(0, footer - Skin.LineHeight(Skin.FontFor("GameTooltipText")))
 	local step = math.min((roomW - 2 * BRANCH_GAP) / math.max(1, columns[1] + columns[2] + columns[3]), (roomH - TOP_ROOM) / math.max(1, tiers))
@@ -58,19 +62,27 @@ local function Place()
 	view:ClearAllPoints()
 	view.footer:ClearAllPoints()
 	local across = math.max(0, math.floor((roomW - wide) / 2))
-	if Skin.GameWindows and Skin.GameWindows() then
+	-- (the plan's line and the buttons follow the branches, unless the line would then take one line more)
+	local indent = across
+	if FootHeight(indent) > footer then
+		indent = 0
+		FootHeight(0)
+	end
+	if Skin.GameWindows() then
 		view:SetPoint("TOPLEFT", window, "TOPLEFT", window.margin + 8 + across, -GAME_TOP)
 	else
 		view:SetPoint("TOPLEFT", window.title, "BOTTOMLEFT", 8 + across, -16)
 	end
-	view.footer:SetPoint("TOPLEFT", view, "BOTTOMLEFT", -across, -10)
+	view.footer:SetPoint("TOPLEFT", view, "BOTTOMLEFT", indent - across, -10)
+	view.yours:ClearAllPoints()
+	view.yours:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", window.margin + indent, window.margin)
 	local left = { 0 }
 	for branch = 2, 3 do left[branch] = left[branch - 1] + columns[branch - 1] * step + BRANCH_GAP end
 	for branch = 1, 3 do
 		view.titles[branch]:ClearAllPoints()
 		view.titles[branch]:SetPoint("TOPLEFT", view, "TOPLEFT", left[branch], 0)
-		-- (a branch's name, the game's own: never past its branch)
-		view.titles[branch]:SetWidth(math.max(40, columns[branch] * step + BRANCH_GAP - 8))
+		-- (a branch's name, the game's own: never past its branch, the last one inside the window)
+		view.titles[branch]:SetWidth(math.max(40, columns[branch] * step + (branch < 3 and BRANCH_GAP or 8) - 8))
 	end
 	for _, button in ipairs(view.buttons) do
 		if button.node then
@@ -85,13 +97,18 @@ local function Draw()
 	if not (window and window:IsShown()) then return end
 	local tree = ns.TalentTreeNow()
 	view.tree = tree
+	-- (too young for talents: said; else the game is about to give them)
+	local young = not tree and (UnitLevel("player") or 0) < ns.TALENT_FIRST_LEVEL
+	view.empty:SetShown(young)
+	if tree or young then view.loading:Stop() else view.loading:Start(L.PLAN_NONE) end
 	if not tree then
-		view.empty:Show()
 		for _, button in ipairs(view.buttons) do button:Hide() end
+		for branch = 1, 3 do view.titles[branch]:SetText("") end
 		view.footer:SetText("")
+		view.yours:ClearAllPoints()
+		view.yours:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", window.margin, window.margin)
 		return
 	end
-	view.empty:Hide()
 	local steps = ns.PlanStepsSeen()
 	local ranks, rows = ns.PlanRanks(steps)
 	for branch = 1, 3 do
@@ -146,11 +163,11 @@ local function MakeButton()
 	local hover = button:CreateTexture(nil, "HIGHLIGHT")
 	hover:SetAllPoints(button.icon)
 	-- (the game look: the game's own light over an icon, as on its talent buttons)
-	if Skin.GameWindows and Skin.GameWindows() then
+	if Skin.GameWindows() then
 		hover:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
 		hover:SetBlendMode("ADD")
 	else
-		hover:SetColorTexture(1, 1, 1, Skin.HOVER or 0.05)
+		hover:SetColorTexture(1, 1, 1, Skin.HOVER)
 	end
 	button:SetScript("OnClick", function(self, mouse)
 		local ok
@@ -159,10 +176,10 @@ local function MakeButton()
 	end)
 	button:SetScript("OnEnter", function(self)
 		local muted, blue = Skin.COLORS.muted, Skin.COLORS.blue
-		local help = (U.UsingPad and U.UsingPad()) and L.PLAN_TIP_PAD or L.PLAN_TIP
+		local help = U.UsingPad() and L.PLAN_TIP_PAD or L.PLAN_TIP
 		local extra = { { help, blue[1], blue[2], blue[3] } }
 		-- (the words of the rank shown: yours or the plan's; none yet: its first rank)
-		if (self.node.entry or self.node.spell) and Skin.ShowGameTip then
+		if self.node.entry or self.node.spell then
 			Skin.ShowGameTip(self, { trait = self.node.entry, rank = math.max(1, self.shownRank or 0), spell = self.node.spell }, "ANCHOR_RIGHT", extra)
 		else
 			Skin.ShowTip(self, { { "\194\183", muted[1], muted[2], muted[3] }, extra[1] }, "ANCHOR_RIGHT")
@@ -174,21 +191,19 @@ end
 
 local function Create()
 	local margin = Skin.Margin() + 8
-	local game = Skin.GameWindows and Skin.GameWindows()
+	local game = Skin.GameWindows()
 	-- (the game look: the name in the game's bar, the branches from the window's top; as much less tall as the heading
 	-- was: its kicker and title, 45 under the margin, and the room under them)
 	local shrink = game and margin + 45 - GAME_TOP or 0
 	-- (its size at first, and its bounds, from the tree: the squares at their usual size, then their least and greatest)
-	local first, least, most = { 720, 520 }, { 520, 400 }, { 1200, 900 }
+	local columns, tiers = CLASSIC_COLUMNS, CLASSIC_TIERS
 	local tree = ns.TalentTreeNow()
-	if tree then
-		local columns, tiers = U.TreeSpan(tree.nodes)
-		first = { WindowSize(columns, tiers, STEP, shrink) }
-		least = { WindowSize(columns, tiers, STEP_LEAST, shrink) }
-		most = { WindowSize(columns, tiers, STEP_MOST, shrink) }
-		least[1], least[2] = math.max(least[1], 440), math.max(least[2], 360)
-		most[1], most[2] = math.max(most[1], first[1]), math.max(most[2], first[2])
-	end
+	if tree then columns, tiers = U.TreeSpan(tree.nodes) end
+	local first = { WindowSize(columns, tiers, STEP, shrink) }
+	local least = { WindowSize(columns, tiers, STEP_LEAST, shrink) }
+	local most = { WindowSize(columns, tiers, STEP_MOST, shrink) }
+	least[1], least[2] = math.max(least[1], 440), math.max(least[2], 360)
+	most[1], most[2] = math.max(most[1], first[1]), math.max(most[2], first[2])
 	window = Skin.Window({ name = "WandererTrainingTalents", title = L.PLAN_TITLE, settings = "ext:training",
 		-- (its foot full of buttons: the "?" in the heading)
 		help = L.PLAN_HELP, point = { "CENTER", UIParent, "CENTER", 0, 40 }, save = "trainingTalentsPos",
@@ -202,11 +217,14 @@ local function Create()
 			view.empty = Skin.Text(self, "GameTooltipText", "muted")
 			view.empty:SetPoint("TOP", self, "TOP", 0, -120)
 			view.empty:SetText(L.PLAN_NONE)
+			view.loading = Skin.Loading(self)
+			view.loading:SetPoint("TOP", self, "TOP", 0, -120)
 			view.footer = Skin.Text(self, "GameTooltipText", "text")
 			view.footer:SetJustifyH("LEFT")
 			-- (the buttons keep to the window's foot)
 			local yours = Skin.Button(self, L.PLAN_FROM_YOURS, function() ns.PlanFromYours() end)
 			yours:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", self.margin, self.margin)
+			view.yours = yours
 			Skin.Tooltip(yours, L.PLAN_FROM_YOURS_DESC)
 			local clear = Skin.Button(self, L.PLAN_CLEAR, function()
 				Skin.Ask(L.PLAN_CLEAR_ASK, function() ns.PlanClear() end)
@@ -221,18 +239,20 @@ end
 -- The game's talent window with the calculator; Training's own window when the game's cannot open (a fight).
 function ns.ToggleTalents()
 	if window and window:IsShown() then return window:Hide() end
-	if ns.OpenTalentCalculator and ns.OpenTalentCalculator() then return end
+	if not Settings() then return ns.SayOff() end
+	if ns.OpenTalentCalculator() then return end
 	-- (a controller, out of a fight: the game's tree cannot be opened from here, said in a line; its own key opens
 	-- it with the calculator beside it)
-	if U.UsingPad and U.UsingPad() and not (InCombatLockdown and InCombatLockdown()) then W.Print(L.PLAN_PAD_KEY) end
+	if U.UsingPad() and not (InCombatLockdown and InCombatLockdown()) then W.Print(L.PLAN_PAD_KEY) end
 	if not window then Create() end
 	window:Open()
 end
 
 -- Training's own window, shown and in front (a controller plans there: the game's tree is out of its reach).
 function ns.ShowOwnTalents()
+	if not Settings() then return ns.SayOff() end
 	if not window then Create() end
-	if window:IsShown() then return Skin.Front and Skin.Front(window) end
+	if window:IsShown() then return Skin.Front(window) end
 	window:Open()
 end
 
@@ -240,7 +260,7 @@ end
 function ns.TalentsChanged()
 	ns.ForgetTalentTree()
 	Draw()
-	if ns.DrawTalentsEverywhere then ns.DrawTalentsEverywhere() end
+	ns.DrawTalentsEverywhere()
 end
 
 -- The talent your plan takes next at that level, a point to spend: its name, icon, rank and branch; nil else.
@@ -260,9 +280,9 @@ end
 -- At a new level with a point to spend: the talent the plan takes next, said once (after the fight). The card of
 -- the new level (Wanderer's) says it already when it is shown: no notice besides.
 function ns.TalentsAtLevel(level)
-	if W.LevelCardOn and W.LevelCardOn() then return end
+	if W.LevelCardOn() then return end
 	local name, icon, rank, branch = ns.PlannedTalent(level)
 	if not name then return end
 	W.Toast(L.PLAN_TOAST:format(name), L.PLAN_TOAST_TEXT:format(rank, branch),
-		{ kicker = "Wanderer", duration = 8, icon = icon, wait = 120, latest = true, kind = "trainingTalents", onClick = function() ns.ToggleTalents() end, hint = L.PLAN_TOAST_HINT })
+		{ kicker = L.TITLE, duration = 8, icon = icon, wait = 120, latest = true, kind = "trainingTalents", kindName = L.PLAN_REMIND, onClick = function() ns.ToggleTalents() end, hint = L.PLAN_TOAST_HINT })
 end

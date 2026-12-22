@@ -25,7 +25,6 @@ local WAY = 30
 local window, list, view = nil, nil, {}
 local atTrainer, switching = false, false
 local swap -- the game's window and ours (the kit's swap, made at the start)
-local forced = false -- Wanderer's window asked for by its link, whatever the option says
 local rows, services = {}, {}
 local query = "" -- what is looked for (folded), "" for nothing
 local learned -- what the last purchase brought: { keys (name|rank of each asked), before (your gold), heard (spells learned) }
@@ -37,13 +36,8 @@ local Settings = ns.Settings
 local function Replaces() local settings = Settings() return settings ~= nil and settings.trainer ~= false end
 local function Money() return U.Clean(U.Safe(GetMoney)) or 0 end
 
--- A pet trainer (a hunter's pet skills): its prices are training points, never gold (the game's window shows them
+-- At a pet trainer (a hunter's pet skills) the prices are training points, never gold (the game's window shows them
 -- apart and counts them against the pet's points left).
-local function PetTrainer()
-	local kinds = Enum and Enum.TrainerType
-	if not (kinds and kinds.Pet and _G.C_Trainer and _G.C_Trainer.GetTrainerType) then return false end
-	return U.Clean(U.Safe(_G.C_Trainer.GetTrainerType)) == kinds.Pet
-end
 local function PointsLeft()
 	if not (_G.C_PetInfo and _G.C_PetInfo.GetPetTrainingPoints) then return 0 end
 	local total, used = U.Safe(_G.C_PetInfo.GetPetTrainingPoints)
@@ -116,7 +110,7 @@ local function Entries()
 			if entry.sub then byName[entry.name .. "|" .. entry.sub] = entry end
 			-- (by its rank's number too: the game may not give a rank's words before it is known; a number two
 			-- ranks share, a rank missing from the data, tells nothing)
-			local number = ns.RankNumber and ns.RankNumber(entry.id)
+			local number = ns.RankNumber(entry.id)
 			local key = number and entry.name .. "#" .. number
 			if key then byName[key] = byName[key] == nil and entry or false end
 			ranks[entry.name] = (ranks[entry.name] or 0) + 1
@@ -140,7 +134,7 @@ local function Read()
 	local byName = Entries()
 	local mine = false
 	local level = U.Clean(U.Safe(UnitLevel, "player")) or 1
-	local pet = PetTrainer()
+	local pet = U.IsPetTrainer()
 	for index = 1, (U.Clean(U.Safe(GetNumTrainerServices)) or 0) do
 		local name, sub, state = ServiceInfo(index)
 		if name and state and state ~= "header" then
@@ -236,6 +230,7 @@ local buying = false -- a chain under way (the buttons stay off)
 -- (a purchase answered late, or a chain still under way: no second one over it)
 local function Waiting() return buying or (waiting ~= nil and GetTime() < waiting) end
 local Learn -- (below: the purchase itself)
+local asking -- the question of a new profession, while it is open
 local function Buy(chosen)
 	if not chosen[1] or buying then return end
 	-- A new profession among them: asked first, in the game's own words (the game's window asks it too).
@@ -245,7 +240,8 @@ local function Buy(chosen)
 			local text = service.profession and (U.Clean(first) and _G.PROFESSION_CONFIRMATION2 or _G.PROFESSION_CONFIRMATION1)
 			if text then
 				local line = U.Clean(U.Safe(_G.GetTrainerServiceSkillLine, service.index)) or service.name
-				return Skin.Ask(text:format(line), function() Learn(chosen) end)
+				asking = Skin.Ask(text:format(line), function() Learn(chosen) end)
+				return
 			end
 		end
 	end
@@ -384,7 +380,7 @@ local function Dress(line)
 	line:HookScript("OnEnter", function(self)
 		-- The game's own tooltip of the service.
 		local service = self.entry and self.entry.service
-		if service and Skin.ShowGameTip then
+		if service then
 			Skin.ShowGameTip(self, function(tip)
 				if not tip.SetTrainerService then return false end
 				tip:SetTrainerService(service.index)
@@ -419,7 +415,7 @@ local function DrawList()
 		line.act.run = row and action or nil
 		-- Its "..." (left of the price, Learn showing over the price under the mouse).
 		ns.ShowMore(line, service ~= nil and #Actions(service, action) > 0)
-		ns.MarkFound(line, service ~= nil and query ~= "" and ns.Found(service.name, query))
+		ns.MarkFound(line, service ~= nil and query ~= "" and U.Matches(service.name, query, true))
 		ns.HoverRow(line)
 	end
 	list.empty:SetText(query ~= "" and L.SEARCH_NONE or L.TRAINER_NOTHING)
@@ -444,12 +440,21 @@ local function DrawWays(class)
 	view.waysTitle:SetShown(shown)
 	view.ways:SetShown(shown)
 	view.ways:Draw(ON, OFF)
-	-- (the buttons under the ways, or at the top when there are none)
-	view.learn:ClearAllPoints()
-	if shown then
-		view.learn:SetPoint("TOPLEFT", view.ways, "BOTTOMLEFT", 0, -22)
-	else
-		view.learn:SetPoint("TOPLEFT", view.right, "TOPLEFT", 0, -4)
+end
+
+-- The pieces shown follow each other from under the ways: one hidden, or without a word to say, leaves no hole.
+-- { its name, the space over it, words that may be empty }
+local COLUMN = { { "learn", 4 }, { "cost", 14 }, { "note", 6, true }, { "all", 16 }, { "nextLevel", 20 }, { "learned", 18, true }, { "ranks", 14 } }
+local function PlaceColumn()
+	local above = view.ways:IsShown() and view.ways or nil
+	for _, step in ipairs(COLUMN) do
+		local piece = view[step[1]]
+		if piece:IsShown() and not (step[3] and (piece:GetText() or "") == "") then
+			piece:ClearAllPoints()
+			if above then piece:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -(above == view.ways and 22 or step[2]))
+			else piece:SetPoint("TOPLEFT", view.right, "TOPLEFT", 0, -4) end
+			above = piece
+		end
 	end
 end
 
@@ -460,12 +465,15 @@ local function DrawRight(class)
 	view.learn:SetText((mine and L.LEARN_MINE or L.LEARN_EVERYTHING):format(count))
 	view.learn:SetEnabled(#chosen > 0 and not Waiting())
 	view.learn.plan = chosen
+	view.learn:SetShown(count > 0)
+	view.cost:SetShown(count > 0)
 	-- What it costs, and what is left after (or how far your gold goes).
 	local pet = wanted[1] ~= nil and wanted[1].points ~= nil
 	view.cost.value:SetText(total <= 0 and "-" or pet and Points(total) or U.Coins(total))
 	local money = Money()
 	if count == 0 then
-		view.note:SetText(L.TRAINER_NOTHING)
+		-- (already said by the list when it is empty)
+		view.note:SetText(#rows > 0 and L.TRAINER_NOTHING or "")
 	elseif #chosen < count then
 		view.note:SetText(L.TRAINER_SHORT:format(#chosen, count))
 	else
@@ -499,13 +507,21 @@ function ns.DrawTrainerRanks()
 	local text = ns.RanksText()
 	view.ranks:SetShown(text ~= nil)
 	view.ranksUpdate:SetShown(text ~= nil)
-	if not text then return end
-	view.ranks:SetText(text)
-	view.ranksUpdate:SetLabel(ns.RanksButtonText())
-	view.ranksUpdate:SetEnabled(ns.CanUpdateRanks())
+	if text then
+		view.ranks:SetText(text)
+		view.ranksUpdate:SetLabel(ns.RanksButtonText())
+		view.ranksUpdate:SetEnabled(ns.CanUpdateRanks())
+	end
+	PlaceColumn()
 end
 
 local GiveBack -- (below: the game's window back when ours fails)
+-- fn run safely: an error (an answer of the trainer this window does not know) is said as any addon's, and gives the
+-- game's own window back, so a trainer is never out of reach.
+local function Guarded(fn)
+	if not U.Try(fn) then GiveBack() end
+end
+ns.GuardTrainer = Guarded -- (tests)
 
 local function Draw()
 	local class = Read()
@@ -520,19 +536,16 @@ local function Draw()
 	end
 	view.title:SetText(title)
 	-- (at a pet trainer, the pet's training points left beside your gold, as the game's window shows them)
-	view.money:SetText(U.Coins(Money()) .. (PetTrainer() and ("    " .. Points(PointsLeft())) or ""))
+	view.money:SetText(U.Coins(Money()) .. (U.IsPetTrainer() and ("    " .. Points(PointsLeft())) or ""))
 	Gather(class)
 	DrawList()
 	DrawWays(class)
 	DrawRight(class)
 end
 
--- Drawn safely: an error (an answer of the trainer this window does not know) gives the game's own window back,
--- so a trainer is never out of reach.
 function ns.DrawTrainer()
 	if not (window and window:IsShown() and atTrainer) then return end
-	local ok, problem = pcall(Draw)
-	if not ok then GiveBack(problem) end
+	Guarded(Draw)
 end
 
 -- Built once ----------------------------------------------------------------------------------------------------
@@ -550,7 +563,7 @@ end
 
 local function Create()
 	local margin = Skin.Margin() + 10
-	local gameLook = Skin.GameWindows and Skin.GameWindows()
+	local gameLook = Skin.GameWindows()
 	-- (the game look: the name in the game's bar, the money and the game's window on the line of the cog, the rule
 	-- right under it; the window as much less tall)
 	local ruleTop = gameLook and GAME_RULE or (margin + 50)
@@ -565,7 +578,7 @@ local function Create()
 			local game = Skin.SwapButton(self, swap, L.GAME_WINDOW_DESC)
 			if gameLook and self.help then game:SetPoint("RIGHT", self.help, "LEFT", -8, 0)
 			elseif gameLook then game:SetPoint("TOPRIGHT", self, "TOPRIGHT", -54, -3)
-			else game:SetPoint("TOPRIGHT", self, "TOPRIGHT", -(margin + 26), -margin + 2) end
+			else game:SetPoint("TOPRIGHT", self, "TOPRIGHT", -(margin + 54), -margin + 2) end
 			view.money = Skin.Text(self, "GameTooltipText", "soft")
 			view.money:SetPoint("RIGHT", game, "LEFT", -18, 0)
 			local rule = Skin.Rule(self)
@@ -616,25 +629,19 @@ local function Create()
 			Skin.Tooltip(view.learn, L.LEARN_DESC)
 			view.cost = Skin.SummaryLine(right, nil, L.TRAINER_COST, true)
 			view.cost:ClearAllPoints()
-			view.cost:SetPoint("TOPLEFT", view.learn, "BOTTOMLEFT", 0, -14)
 			view.cost:SetWidth(width)
 			view.note = Skin.Text(right, "GameTooltipTextSmall", "muted")
-			view.note:SetPoint("TOPLEFT", view.cost, "BOTTOMLEFT", 0, -6)
 			view.note:SetWidth(width)
 			view.note:SetJustifyH("LEFT")
 			view.all = Skin.SmallButton(right, "", function(btn) Buy(btn.plan or {}) end, L.LEARN_EVERYTHING_DESC, 26)
-			view.all:SetPoint("TOPLEFT", view.note, "BOTTOMLEFT", 0, -16)
 			view.nextLevel = Skin.SummaryLine(right, nil, "")
 			view.nextLevel:ClearAllPoints()
-			view.nextLevel:SetPoint("TOPLEFT", view.all, "BOTTOMLEFT", 0, -20)
 			view.nextLevel:SetWidth(width)
 			view.learned = Skin.Text(right, "GameTooltipText", "good")
-			view.learned:SetPoint("TOPLEFT", view.nextLevel, "BOTTOMLEFT", 0, -18)
 			view.learned:SetWidth(width)
 			view.learned:SetJustifyH("LEFT")
 			-- The old ranks on your bars, under it (a right click: a rank kept on purpose).
 			view.ranks = Skin.Text(right, "GameTooltipText", "soft")
-			view.ranks:SetPoint("TOPLEFT", view.learned, "BOTTOMLEFT", 0, -14)
 			view.ranks:SetWidth(width)
 			view.ranks:SetJustifyH("LEFT")
 			view.ranksUpdate = Skin.SmallButton(right, L.RANKS_UPDATE, function(btn, mouse) ns.RanksClick(btn, mouse) end,
@@ -653,6 +660,9 @@ local function Create()
 			self:HookScript("OnShow", function() ns.DrawTrainer() end)
 			-- Closed by hand (its cross, Escape): the trainer with it, as the game's window does.
 			self:HookScript("OnHide", function()
+				-- (its question with it: a yes said later would buy from a trainer already left)
+				if asking then Skin.CancelAsk(asking) end
+				asking = nil
 				if switching or not atTrainer or not swap:Wanderer() then return end
 				-- (the game's filters and headers put back while the trainer still lists its services)
 				PutFiltersBack()
@@ -689,14 +699,13 @@ end
 local function MakeSwap()
 	swap = Skin.Swap({
 		frame = GameFrame,
-		wanted = function() return atTrainer and (forced or Replaces()) end,
+		wanted = function() return atTrainer and Replaces() end,
 		choose = function() end,
 		-- (the link back only while Wanderer's trainer window is the one chosen in the settings: nothing to come back to otherwise)
 		linkWanted = function() return Replaces() end,
 		link = L.ADDON,
 		point = { "TOPLEFT", "TOPRIGHT", 6, -4 },
 		onGame = function()
-			forced = false
 			if window and window:IsShown() then
 				switching = true
 				window:Hide()
@@ -712,7 +721,6 @@ local function Arrive()
 	atTrainer = true
 	learned = nil
 	learnedHere = false
-	forced = false
 	swap:Start()
 	-- The game's window: the option off.
 	if not swap:Wanderer() then
@@ -721,9 +729,7 @@ local function Arrive()
 			unclosed = nil
 		end
 		C_Timer.After(0.5, function()
-			if not atTrainer then return end
-			local ok, class = pcall(Read)
-			if not ok then GiveBack(class) end
+			if atTrainer then Guarded(Read) end
 		end)
 		return
 	end
@@ -741,20 +747,16 @@ local function TellRanks()
 end
 
 -- Something went wrong in our window: the game's trainer window back in its place, ours away, for this visit.
-GiveBack = function(problem)
+GiveBack = function()
 	-- (the swap's game side: our window hidden, the filters back, the game's window in its place)
 	if swap then pcall(swap.GameOnce, swap) end
 	local frame = GameFrame()
 	if frame then pcall(U.HideOffScreen, frame, false) end
 	if atTrainer and frame and not frame:IsShown() then
 		-- (a controller on: the frame's own Show, the game's panels opened by an addon cost it its interact target)
-		if ShowUIPanel and not (U.UsingPad and U.UsingPad()) then pcall(ShowUIPanel, frame) else frame:Show() end
+		if ShowUIPanel and not U.UsingPad() then pcall(ShowUIPanel, frame) else frame:Show() end
 	end
-	-- (the error itself said, as the game says any addon's, to be found and mended)
-	if problem ~= nil and geterrorhandler then pcall(geterrorhandler(), problem) end
-	return problem
 end
-ns.GiveBackTrainer = GiveBack -- (tests)
 
 local function Leave()
 	purchase = purchase + 1
@@ -765,7 +767,6 @@ local function Leave()
 	switching = true
 	if window then window:Hide() end
 	switching = false
-	forced = false
 	swap:End()
 	PutFiltersBack()
 	U.HideOffScreen(GameFrame(), false)
@@ -777,8 +778,7 @@ function ns.InitTrainer()
 	for _, event in ipairs({ "TRAINER_SHOW", "TRAINER_CLOSED", "TRAINER_UPDATE", "LEARNED_SPELL_IN_SKILL_LINE", "LEARNED_SPELL_IN_TAB" }) do pcall(events.RegisterEvent, events, event) end
 	events:SetScript("OnEvent", function(_, event)
 		if event == "TRAINER_SHOW" then
-			local ok, problem = pcall(Arrive)
-			if not ok then GiveBack(problem) end
+			Guarded(Arrive)
 		elseif event == "TRAINER_CLOSED" then
 			Leave()
 		elseif event == "LEARNED_SPELL_IN_SKILL_LINE" or event == "LEARNED_SPELL_IN_TAB" then

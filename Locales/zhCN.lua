@@ -4,7 +4,7 @@ local _, ns = ...
 ns.LOCALES.zhCN = {
 	TITLE = "训练",
 	ADDON = "Wanderer Training",
-	NEEDS_WANDERER = "Training 需要更新的 Wanderer（1.4.240 或更高）：请更新。",
+	NEEDS_WANDERER = "Training 需要更新的 Wanderer（1.4.241 或更高）：请更新。",
 	OPEN_DESC = "你的训练师能教你什么，以及要花多少钱。",
 	HEADING = "你的训练师能教你什么",
 	TAB_TOOLTIP = "Wanderer Training：你的训练师能教你什么，以及要花多少钱。点击：打开或关闭其窗口。",
@@ -407,4 +407,8 @@ ns.LOCALES.zhCN = {
 	STATS_C_PET = "宠物|恶魔|仆从",
 	STATS_C_AFTER = "之后|每当|当你",
 	STATS_C_WHILE = "期间|处于",
+	GUARD_MORE = "%s，另有 %d 个",
+	TOMES_NEXT = "后面的（%d）",
+	TOMES_FIRST = "回到开头",
+	PETS_HUNTERS = "这是猎人宠物的技能：该角色没有宠物。",
 }

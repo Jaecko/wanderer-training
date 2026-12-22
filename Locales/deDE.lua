@@ -4,7 +4,7 @@ local _, ns = ...
 ns.LOCALES.deDE = {
 	TITLE = "Ausbildung",
 	ADDON = "Wanderer Training",
-	NEEDS_WANDERER = "Training braucht ein neueres Wanderer (1.4.240 oder neuer): bitte aktualisieren.",
+	NEEDS_WANDERER = "Training braucht ein neueres Wanderer (1.4.241 oder neuer): bitte aktualisieren.",
 	OPEN_DESC = "Was deine Lehrer für dich haben, und was es kosten wird.",
 	HEADING = "Was deine Lehrer für dich haben",
 	TAB_TOOLTIP = "Wanderer Training: was deine Lehrer für dich haben, und was es kosten wird. Klick: öffnet oder schließt sein Fenster.",
@@ -407,4 +407,8 @@ ns.LOCALES.deDE = {
 	STATS_C_PET = "begleiter|euer tier|eures tiers|dämon|diener",
 	STATS_C_AFTER = "nachdem|wenn|sobald|jedes mal",
 	STATS_C_WHILE = "während|solange",
+	GUARD_MORE = "%s und %d weitere",
+	TOMES_NEXT = "Weitere (%d)",
+	TOMES_FIRST = "Zurück zum Anfang",
+	PETS_HUNTERS = "Das sind die Fähigkeiten der Jägertiere: Dieser Charakter hat keine.",
 }

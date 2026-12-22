@@ -20,7 +20,7 @@ local CODE_CHARS = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWX
 ns.TALENT_MOST, ns.TALENT_FIRST_LEVEL, ns.TALENT_LAST_LEVEL = MOST, FIRST_LEVEL, LAST_LEVEL
 
 local tree -- the game's tree as last read: { nodes, names, byId, from, order }
-local listeners = {}
+local plans = U and U.Signal and U.Signal() -- (an older core may have none: Init says to update it)
 local undo, redo = {}, {} -- plan -> lists of steps (this session only)
 
 -- The tree ---------------------------------------------------------------------------------------------------
@@ -28,7 +28,7 @@ local undo, redo = {}, {} -- plan -> lists of steps (this session only)
 -- Your tree, read once and kept until your talents change (nil while the game shows nothing yet).
 function ns.TalentTreeNow()
 	if tree then return tree end
-	local read = W and W.TalentTree and W.TalentTree()
+	local read = W.TalentTree()
 	if not (read and read.nodes and #read.nodes > 0) then return nil end
 	local byId, from, order = {}, {}, {}
 	for _, node in ipairs(read.nodes) do
@@ -57,19 +57,18 @@ function ns.ForgetTalentTree() tree = nil end
 
 -- A talent's spell: its name and icon (nil, nil when the game says nothing yet).
 function ns.TalentSpell(node)
-	local info = node and node.spell and C_Spell and Safe(C_Spell.GetSpellInfo, node.spell)
-	if type(info) == "table" then return Clean(info.name), Clean(info.iconID) end
-	return nil, nil
+	if not (node and node.spell) then return nil, nil end
+	return U.SpellName(node.spell), U.SpellIcon(node.spell)
 end
 
 -- The rules --------------------------------------------------------------------------------------------------
 
 -- The ranks a list of points gives: node -> ranks; the points in each branch, by row.
-function ns.PlanRanks(steps, upTo)
+function ns.PlanRanks(steps)
 	local ranks, rows = {}, { {}, {}, {} }
 	if not tree then return ranks, rows end
-	for index = 1, math.min(upTo or #steps, #steps) do
-		local node = tree.byId[steps[index]]
+	for _, id in ipairs(steps) do
+		local node = tree.byId[id]
 		if node then
 			ranks[node.id] = (ranks[node.id] or 0) + 1
 			rows[node.branch][node.tier] = (rows[node.branch][node.tier] or 0) + 1
@@ -197,28 +196,22 @@ function ns.PlanSteps()
 end
 
 -- Told when a plan changes (drawn again everywhere).
-function ns.OnPlanChanged(fn) listeners[#listeners + 1] = fn end
+function ns.OnPlanChanged(fn) plans.On(fn) end
 
 local function Told()
-	for _, fn in ipairs(listeners) do pcall(fn) end
-	if ns.Draw then ns.Draw(true) end
-end
-
-local function Copy(list)
-	local copy = {}
-	for index, value in ipairs(list or {}) do copy[index] = value end
-	return copy
+	plans.Fire()
+	ns.Draw(true)
 end
 
 -- A new list of points for the plan shown, the one before kept to undo.
-function ns.SetPlanSteps(steps, quiet)
+function ns.SetPlanSteps(steps)
 	local plan = ns.CurrentPlan()
 	undo[plan] = undo[plan] or {}
-	table.insert(undo[plan], Copy(plan.steps))
+	table.insert(undo[plan], U.Copy(plan.steps))
 	if #undo[plan] > HISTORY then table.remove(undo[plan], 1) end
 	redo[plan] = {}
 	plan.steps = steps
-	if not quiet then Told() end
+	Told()
 end
 
 function ns.CanUndo() local plan = ns.CurrentPlan() return undo[plan] ~= nil and #undo[plan] > 0 end
@@ -228,7 +221,7 @@ function ns.PlanUndo()
 	local plan = ns.CurrentPlan()
 	if not ns.CanUndo() then return false end
 	redo[plan] = redo[plan] or {}
-	table.insert(redo[plan], Copy(plan.steps))
+	table.insert(redo[plan], U.Copy(plan.steps))
 	plan.steps = table.remove(undo[plan])
 	Told()
 	return true
@@ -237,7 +230,7 @@ end
 function ns.PlanRedo()
 	local plan = ns.CurrentPlan()
 	if not ns.CanRedo() then return false end
-	table.insert(undo[plan], Copy(plan.steps))
+	table.insert(undo[plan], U.Copy(plan.steps))
 	plan.steps = table.remove(redo[plan])
 	Told()
 	return true
@@ -258,7 +251,7 @@ end
 -- Its last point taken back, and those that needed it.
 function ns.PlanRemove(node)
 	if not ns.TalentTreeNow() then return false end
-	local steps = Copy(ns.CurrentPlan().steps)
+	local steps = U.Copy(ns.CurrentPlan().steps)
 	for index = #steps, 1, -1 do
 		if steps[index] == node.id then
 			table.remove(steps, index)
@@ -274,7 +267,7 @@ end
 -- plan's points by row just before it.
 function ns.PlanMove(from, to)
 	if not ns.TalentTreeNow() then return false end
-	local steps = Copy(ns.PlanSteps())
+	local steps = ns.PlanSteps()
 	if not steps[from] or not steps[to] or from == to then return false end
 	table.insert(steps, to, table.remove(steps, from))
 	local ranks, rows = {}, { {}, {}, {} }
@@ -310,7 +303,7 @@ end
 
 function ns.NewPlan(name, copy)
 	local store = ns.PlanStore()
-	local steps = copy and Copy(ns.CurrentPlan().steps) or {}
+	local steps = copy and U.Copy(ns.CurrentPlan().steps) or {}
 	store.list[#store.list + 1] = { name = (name and name ~= "") and name or L.PLAN_NEW_NAME:format(#store.list + 1), steps = steps, note = "" }
 	store.chosen = #store.list
 	Told()
@@ -516,24 +509,26 @@ function ns.ReadPlanCode(text)
 	return nil, "unknown"
 end
 
--- Another player of your class, as last inspected: { name, ranks } (nil when none).
+-- Another player of your class, as last inspected: { name, guid, ranks } (nil when none).
 ns.inspected = nil
 
+-- (the core reads them: nothing when the game's last inspection is another player's). Whether this player's talents
+-- are the ones kept, just read or read before.
 function ns.ReadInspected(unit)
-	if not ns.TalentTreeNow() then return end
+	local mine = ns.TalentTreeNow()
 	local _, classFile = Safe(UnitClass, unit)
-	if Clean(classFile) ~= ns.class or Clean(Safe(UnitIsUnit, unit, "player")) then return end
-	local config = Constants and Constants.TraitConsts and Constants.TraitConsts.INSPECT_TRAIT_CONFIG_ID
-	if not (config and C_Traits and C_Traits.GetNodeInfo) then return end
-	local ranks, total = {}, 0
-	for _, node in ipairs(tree.nodes) do
-		local info = Safe(C_Traits.GetNodeInfo, config, node.id)
-		local have = type(info) == "table" and (Clean(info.ranksPurchased) or Clean(info.currentRank)) or 0
-		if have > 0 then ranks[node.id], total = have, total + have end
+	if not mine or Clean(classFile) ~= ns.class or Clean(Safe(UnitIsUnit, unit, "player")) then return false end
+	local guid, read = Clean(Safe(UnitGUID, unit)), W.UnitTalentTree(unit)
+	if read then
+		local ranks = {}
+		for _, node in ipairs(read.nodes) do
+			if mine.byId[node.id] and node.ranks > 0 then ranks[node.id] = node.ranks end
+		end
+		ns.inspected = { name = Clean(Safe(UnitName, unit)) or "?", guid = guid, ranks = ranks }
+		Told()
+		return true
 	end
-	if total == 0 then return end
-	ns.inspected = { name = Clean(Safe(UnitName, unit)) or "?", ranks = ranks }
-	Told()
+	return ns.inspected ~= nil and guid ~= nil and ns.inspected.guid == guid
 end
 
 -- Comparing ---------------------------------------------------------------------------------------------------

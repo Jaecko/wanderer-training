@@ -8,7 +8,7 @@ local LOCALES = {
 	enUS = {
 		TITLE = "Training",
 		ADDON = "Wanderer Training",
-		NEEDS_WANDERER = "Training needs a newer Wanderer (1.4.240 or later): update it.",
+		NEEDS_WANDERER = "Training needs a newer Wanderer (1.4.241 or later): update it.",
 		OPEN_DESC = "What your trainers have for you, and what it will cost.",
 		HEADING = "What your trainers have for you",
 		TAB_TOOLTIP = "Wanderer Training: what your trainers have for you, and what it will cost. Click: opens or closes its window.",
@@ -411,6 +411,10 @@ local LOCALES = {
 		STATS_C_PET = "your pet|pets|your demon|summoned demon|minion",
 		STATS_C_AFTER = "after|whenever|when ",
 		STATS_C_WHILE = "while|during",
+		GUARD_MORE = "%s and %d more",
+		TOMES_NEXT = "Next ones (%d)",
+		TOMES_FIRST = "Back to the first ones",
+		PETS_HUNTERS = "These are the abilities of a hunter's pets: this character has none.",
 	},
 }
 ns.LOCALES = LOCALES

@@ -11,7 +11,6 @@ local U = W and W.Util
 local Skin = W and W.Skin
 
 local ICON = "Interface\\Icons\\INV_Misc_Book_07"
-local GAME_TOP = 30 -- (the game look: the page right under the line of the cog)
 
 local launcher, window
 local attention = false
@@ -57,8 +56,7 @@ end
 local function Window()
 	if window then return window end
 	local margin = Skin.Margin() + 8
-	-- (the game look: the name in the game's bar, these words on the line of the cog, the page right under it)
-	local top = (Skin.GameWindows and Skin.GameWindows()) and GAME_TOP or (margin + 44)
+	local top = Skin.GameWindows() and ns.GAME_TOP or (margin + 44)
 	window = Skin.Window({ name = "WandererTrainingWindow", title = L.TITLE, settings = "ext:training", help = L.BOOK_HELP,
 		point = { "CENTER", UIParent, "CENTER", 0, 20 }, save = "trainingPos",
 		key = "training", width = 960, height = 764 - (margin + 44 - top), minWidth = 760, minHeight = 520, maxWidth = 1240, maxHeight = 840,
@@ -75,14 +73,7 @@ local function Window()
 			end)
 		end,
 		Layout = function(self, width, height)
-			local game = Skin.GameWindows and Skin.GameWindows()
-			local spare = game and GAME_TOP or self.bodyTop
-			self.sub:ClearAllPoints()
-			if game then self.sub:SetPoint("LEFT", self, "TOPLEFT", self.margin, -14)
-			else self.sub:SetPoint("BOTTOMLEFT", self.title, "BOTTOMRIGHT", 10, 1) end
-			self.content:ClearAllPoints()
-			self.content:SetPoint("TOPLEFT", self, "TOPLEFT", self.margin, -spare)
-			self.content:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -self.margin, self.margin)
+			local spare = ns.PlaceHeading(self)
 			ns.PlacePage(self.content, width - 2 * self.margin, height - spare - self.margin)
 		end,
 		Refresh = function() ns.Draw() end })
@@ -158,8 +149,8 @@ end
 
 function ns.Toggle()
 	if window and window:IsShown() then return window:Hide() end
-	-- (Training switched off: said, nothing opened)
-	if not Settings() then return W.Print(L.EXT_TURNED_OFF:format(L.TITLE)) end
+	-- (Wanderer off: said, nothing opened)
+	if not Settings() then return ns.SayOff() end
 	ns.Open()
 end
 
@@ -172,7 +163,6 @@ function WandererTraining_Toggle() if ns.ready then ns.Toggle() end end -- (noth
 -- Wanderer's card of a new level (API 35): what now waits at your trainer (its spells, their cost, the way there),
 -- and the talent your plan takes. Nothing to learn, no plan: no part.
 local function CardParts()
-	if not W.LevelCardPart then return end
 	W.LevelCardPart(function(level)
 		if not (ns.class and Settings()) then return nil end
 		local model = ns.Build(level)
@@ -200,8 +190,9 @@ end
 
 function ns.Init()
 	if not (W and W.RegisterExtension) then return end
-	-- (built on Wanderer's API 15: an older Wanderer is only asked to update, nothing of it is called)
-	if (W.API or 1) < 37 then return W.Print(L.NEEDS_WANDERER) end
+	-- (built on Wanderer's API 38: an older Wanderer is only asked to update, nothing of it is called)
+	if (W.API or 1) < 38 then return W.Print(L.NEEDS_WANDERER) end
+	ns.SayOff = W.ExtensionKit("training", L).SayOff
 	refresh = U.Debounce(0.2, Refresh)
 	redraw = U.Debounce(0.2, function() ns.Draw(true) end)
 	W.RegisterExtension({
@@ -211,7 +202,7 @@ function ns.Init()
 		title = L.ADDON,
 		news = L.NEWS_LINES,
 		defaults = { trainer = true, talentsReminder = true, spellTips = true,
-			talentsPanel = true, talentsMarks = true, talentsGuard = true, talentsStats = true, ranksAuto = true },
+			talentsPanel = true, talentsMarks = true, talentsGuard = true, talentsStats = true, talentsStatsOpen = false, ranksAuto = true },
 		launcher = { label = L.TITLE, open = function() ns.Toggle() end, attention = function() return ns.Attention() end,
 			summary = function() return ns.Summary() end },
 		-- (Wanderer turned on or off: the book's button with it)
@@ -243,7 +234,7 @@ function ns.Init()
 			o.Checkbox("training", "talentsStats", L.STATS_OPTION, L.STATS_OPTION_DESC)
 
 			-- (a hunter's pets: their abilities in a window of their own)
-			if ns.class == "HUNTER" and ns.TogglePets then
+			if ns.class == "HUNTER" then
 				o.Header(L.PETS_TITLE)
 				o.Button(L.PETS_TITLE, L.OPEN, L.PETS_OPEN_DESC, function()
 					o.CloseSettings()
@@ -263,10 +254,10 @@ function ns.Init()
 		local typed = (text or ""):lower()
 		if typed:find("talent", 1, true) and typed:find("dump", 1, true) then return ns.TalentsDump() end
 		if typed:find("talent", 1, true) then return ns.ToggleTalents() end
-		if typed:find("pet", 1, true) and ns.TogglePets then return ns.TogglePets() end
+		if typed:find("pet", 1, true) then return ns.TogglePets() end
 		ns.Toggle()
 	end
-	if W.OnComparisonChanged then W.OnComparisonChanged(ns.Changed) end
+	W.OnComparisonChanged(ns.Changed)
 	ns.InitTrainer()
 	ns.InitRanks()
 	ns.InitSpellTips()
@@ -290,9 +281,9 @@ function ns.Init()
 		end
 		-- (the talents: a player of your class inspected, a fight begun or ended, the other specialization)
 		if event == "INSPECT_READY" then
-			for _, unit in ipairs({ "target", "mouseover", "focus" }) do
-				if U.Clean(U.Safe(UnitGUID, unit)) == arg then ns.ReadInspected(unit) break end
-			end
+			-- (hidden by the game now and then: Outfits' sheet reads them again when asked)
+			local unit = U.UnitOf(U.Clean(arg))
+			if unit then ns.ReadInspected(unit) end
 			return
 		end
 		if event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_REGEN_DISABLED" then return ns.TalentPanelEvent(event) end
@@ -331,13 +322,12 @@ function ns.Init()
 	WandererTraining = {
 		CanCopy = function(unit)
 			local _, classFile = U.Safe(UnitClass, unit)
-			return ns.class ~= nil and U.Clean(classFile) == ns.class and not U.Clean(U.Safe(UnitIsUnit, unit, "player")) and true or false
+			return Settings() ~= nil and ns.class ~= nil and U.Clean(classFile) == ns.class and not U.Clean(U.Safe(UnitIsUnit, unit, "player")) and true or false
 		end,
 		CopyTalents = function(unit)
-			ns.ReadInspected(unit)
-			local inspected = ns.inspected
-			if not (inspected and inspected.name == U.Clean(U.Safe(UnitName, unit))) then return false end
-			ns.SetPlanSteps(ns.StepsFromRanks(inspected.ranks))
+			-- (nothing copied unless the game's last inspection is that very player's)
+			if not (Settings() and ns.ReadInspected(unit)) then return false end
+			ns.SetPlanSteps(ns.StepsFromRanks(ns.inspected.ranks))
 			ns.ShowOwnTalents()
 			return true
 		end,

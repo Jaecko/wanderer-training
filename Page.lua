@@ -28,7 +28,7 @@ local ROW = (Skin and rawget(Skin, "ROW") or { normal = 34 }).normal
 function ns.RowHeight()
 	-- (what larger words add to a line of the name; the chip keeps its own height)
 	local more = Skin.LineHeight(Skin.FontFor("GameTooltipText")) - Skin.LineHeight("GameTooltipText")
-	return ROW + 4 + 3 * math.max(0, more)
+	return ROW + 4 + math.max(0, more)
 end
 local TILE, TILE_GAP, TILE_ROOM = 32, 8, 50 -- a weapon's tile, the room between two, a row with its price
 -- (a row of tiles: larger words make their price taller)
@@ -38,7 +38,7 @@ end
 local WAY = 30 -- a way's icon
 local RANKS_ROOM = 44 -- the line of the old ranks, under the list
 local SEARCH_ROOM = 34 -- the field to look for a spell, over the list
-local LETTERING = "Fonts\\MORPHEUS.TTF" -- the book's titles (Latin letters only)
+-- (the book's titles, in Morpheus: Latin letters only)
 local NON_LATIN = { ruRU = true, koKR = true, zhCN = true, zhTW = true }
 
 local page, list, view = nil, nil, {}
@@ -59,16 +59,15 @@ local function Ink(text, color)
 end
 local function Paint(region, color) region:SetTextColor(color[1], color[2], color[3]) end
 -- (the game look drawn: the game's own fonts and pictures in place of the book's)
-local function GameLook() return Skin ~= nil and Skin.GameWindows ~= nil and Skin.GameWindows() end
 local function Lettering(region, size)
 	-- (the game look: the game's large gold titles, as in its own windows)
-	if GameLook() and _G.GameFontNormalLarge then
+	if Skin.GameWindows() and _G.GameFontNormalLarge then
 		region:SetFontObject(Skin.FontFor("GameFontNormalLarge"))
 		return
 	end
-	local font = LETTERING
+	local font = Skin.FontPath("morpheus")
 	if NON_LATIN[GetLocale and GetLocale() or "enUS"] then font = _G.GameFontNormal and _G.GameFontNormal:GetFont() or "Fonts\\FRIZQT__.TTF" end
-	region:SetFont(font, size, "")
+	region:SetFont(font, size * Skin.TextScale(), "")
 end
 
 -- Money in the ink of the page, with the coins' own icons.
@@ -83,14 +82,25 @@ local function Rule(parent)
 end
 local function Tint(rule)
 	-- (the game look: the game's own divider, from its options' list)
-	if GameLook() and Skin.GameAtlas(rule, "Options_HorizontalDivider") then return end
+	if Skin.GameWindows() and Skin.GameAtlas(rule, "Options_HorizontalDivider") then return end
 	local c = ink.rule
 	Skin.FadingRule(rule, c[4], false, c)
 end
 
--- A window's heading (Skin.Header), a cog in it to Training's settings.
-function ns.Header(window, title, margin, template)
-	return Skin.Header(window, "Wanderer", title, { margin = margin, settings = "ext:training" }, template)
+-- The heading of Training's two windows of lists (this one, the pets'), once their size is known: the words beside the
+-- name (window.sub), then window.content under it. In the game look the name is in the game's bar, the words on the
+-- line of the cog, the page right under it. Gives where the page starts.
+ns.GAME_TOP = 30
+function ns.PlaceHeading(window)
+	local game = Skin.GameWindows()
+	local top = game and ns.GAME_TOP or window.bodyTop
+	window.sub:ClearAllPoints()
+	if game then window.sub:SetPoint("LEFT", window, "TOPLEFT", window.margin, -14)
+	else window.sub:SetPoint("BOTTOMLEFT", window.title, "BOTTOMRIGHT", 10, 1) end
+	window.content:ClearAllPoints()
+	window.content:SetPoint("TOPLEFT", window, "TOPLEFT", window.margin, -top)
+	window.content:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -window.margin, window.margin)
+	return top
 end
 
 -- Looking for a spell --------------------------------------------------------------------------------------------
@@ -98,21 +108,11 @@ end
 -- row found marked by a fixed gold bar (never a pulse); the others go. Enter: the first one found in sight;
 -- Escape: the field emptied.
 
-local function Fold(text)
-	text = U.Fold and U.Fold(text) or tostring(text or ""):lower()
-	return (text:gsub("^%s+", ""):gsub("%s+$", ""))
-end
--- (folded: what is looked for, folded already; "" finds everything)
-function ns.Found(name, folded)
-	if not folded or folded == "" then return true end
-	return Fold(name):find(folded, 1, true) ~= nil
-end
-
 -- onChange(folded) at each letter, onEnter() on Enter.
 function ns.SearchField(parent, onChange, onEnter)
 	local field = Skin.CreateInput(parent, nil, 40, {
 		hint = L.SEARCH_HINT,
-		onChange = function(self) onChange(Fold(self:GetText() or "")) end,
+		onChange = function(self) onChange((U.Fold(self:GetText()):gsub("^%s+", ""):gsub("%s+$", ""))) end,
 		onEnter = function(self)
 			self:ClearFocus()
 			if onEnter then onEnter() end
@@ -122,7 +122,8 @@ function ns.SearchField(parent, onChange, onEnter)
 			self:ClearFocus()
 		end,
 	})
-	field:SetSize(200, 24)
+	-- (as wide as its hint: some languages say it in more words)
+	field:SetSize(math.max(200, math.min(LEAST_LIST - 8, math.ceil(U.Measure(field.hint, "GetStringWidth", 0)) + 16)), 24)
 	Skin.Tooltip(field, { L.SEARCH_HINT, L.SEARCH_DESC })
 	return field
 end
@@ -147,7 +148,7 @@ end
 -- The first row found, brought into sight (two rows above it kept for its section's title).
 function ns.ShowFound(shown, scrolled, folded, nameOf)
 	for index, row in ipairs(shown) do
-		if not row.header and ns.Found(nameOf(row), folded) then
+		if not row.header and U.Matches(nameOf(row), folded, true) then
 			scrolled.offset = math.max(0, index - 3)
 			return true
 		end
@@ -159,8 +160,6 @@ end
 -- One card beside the row, the same on the page and at the trainer, opened by the row's "..." or its right
 -- click: set aside (or counted again), counted anyway (or no more), the way to whom teaches it; at the trainer,
 -- Learn first.
-
-local function PinFailed(pinned) if not pinned then W.Print(L.PIN_FAILED) end end
 
 -- The card's rows for an entry ({ text, glyph, hint, onClick, role }); opts.learn: the trainer's own Learn,
 -- first; opts.noPin: at the trainer already, no way to one.
@@ -189,10 +188,10 @@ function ns.EntryActions(entry, opts)
 	if entry and not opts.noPin then
 		if entry.kind == "weapon" then
 			actions[#actions + 1] = { text = L.PIN_MASTER, glyph = "home", hint = L.PIN_MASTER_HINT,
-				onClick = function() PinFailed(ns.PinMaster(entry.masters)) end }
+				onClick = function() ns.PinMaster(entry.masters) end }
 		else
 			actions[#actions + 1] = { text = L.PIN_TRAINER, glyph = "home", hint = L.PIN_TRAINER_DESC,
-				onClick = function() PinFailed(ns.PinClassTrainer()) end }
+				onClick = function() ns.PinClassTrainer() end }
 		end
 	end
 	return actions
@@ -230,7 +229,7 @@ function ns.ListSection(into, items, title, rowOf, nameOf, priceOf, note, folded
 	if not items[1] then return end
 	if folded and folded ~= "" then
 		local any = false
-		for _, item in ipairs(items) do any = any or ns.Found(nameOf(item), folded) end
+		for _, item in ipairs(items) do any = any or U.Matches(nameOf(item), folded, true) end
 		if not any then return end
 	end
 	local price = 0
@@ -331,7 +330,7 @@ end
 -- A row under the mouse: its main action only (line.act, Learn at the trainer: over its price), and its "..."
 -- (line.menu, the kit's: shown by the row itself, left of the price or of the action).
 local function Hover(line)
-	local over = (U.Hovered and U.Hovered(line) or line:IsMouseOver()) or (line.act ~= nil and line.act:IsMouseOver()) or (line.menu ~= nil and line.menu:IsMouseOver())
+	local over = U.Hovered(line) or (line.act ~= nil and line.act:IsMouseOver()) or (line.menu ~= nil and line.menu:IsMouseOver())
 	local acting = line.act ~= nil and line.act.run ~= nil and over
 	if line.act then line.act:SetShown(acting) end
 	line.cells.price:SetAlpha(acting and 0 or 1)
@@ -381,10 +380,10 @@ local function DrawList()
 			chip, tone = ns.EntryChip(entry)
 		end
 		line:Fill(row, false, values, chip, tone)
-		if GameLook() then Skin.HoverTint(line.hover) else line.hover:SetColorTexture(ink.hover[1], ink.hover[2], ink.hover[3], ink.hover[4]) end
+		if Skin.GameWindows() then Skin.HoverTint(line.hover) else line.hover:SetColorTexture(ink.hover[1], ink.hover[2], ink.hover[3], ink.hover[4]) end
 		-- Its "..." (none on a title).
 		ns.ShowMore(line, entry ~= nil)
-		ns.MarkFound(line, entry ~= nil and query ~= "" and ns.Found(entry.name, query))
+		ns.MarkFound(line, entry ~= nil and query ~= "" and U.Matches(entry.name, query, true))
 		Hover(line)
 		if line.chip:IsShown() then Paint(line.chip.text, ink.soft) end
 		-- A title: the book's lettering, its count, its sum, a fine rule under it.
@@ -433,7 +432,7 @@ function ns.WaysGrid(parent, width, size)
 		button.label:SetPoint("RIGHT", button, "RIGHT", 0, 0)
 		button.label:SetJustifyH("LEFT")
 		local label = way.scale and L["UPGRADE_SCALE_" .. way.scale] or L["BRANCH_" .. way.branch]
-		button.label:SetText((label:gsub("^%l", string.upper)))
+		button.label:SetText((label:gsub("^[%z\1-\127\194-\244][\128-\191]*", U.Upper)))
 		button:SetScript("OnClick", function()
 			Skin.Play("click")
 			ns.ToggleWay(way.key)
@@ -460,7 +459,7 @@ function ns.WaysGrid(parent, width, size)
 			local on = chosen and chosen[button.way.key] or false
 			button.icon.texture:SetDesaturated(not on)
 			button.icon:SetAlpha(on and 1 or 0.55)
-			button.icon.edges.Color(1, 0.78, 0.2, on and 1 or 0.15)
+			button.icon.edges.Color(Skin.RGB("gold", on and 1 or 0.15))
 			button.glow:SetShown(on)
 			local color = on and onColor or offColor
 			button.label:SetTextColor(color[1], color[2], color[3])
@@ -523,6 +522,9 @@ local function DrawSums()
 	view.moneyBar:SetColorTexture(tone[1], tone[2], tone[3], 0.9)
 	-- (a line as tall as its two lines of words need: larger words and long languages never run into the next one)
 	for _, line in ipairs({ view.sumNow, view.sumNext, view.sumAll, view.goal }) do
+		local room = math.max(60, rightWidth - math.ceil(U.Measure(line.amount, "GetStringWidth", 0)) - 10)
+		line.caption:SetWidth(room)
+		line.count:SetWidth(room)
 		local need = 5 + U.Measure(line.caption, "GetStringHeight", 14) + 4 + U.Measure(line.count, "GetStringHeight", 12) + 1
 		line.wideHeight = math.max(40, math.ceil(need))
 		line:SetHeight(line.wideHeight)
@@ -544,25 +546,25 @@ local function Tile(index)
 	local hover = tile:CreateTexture(nil, "HIGHLIGHT")
 	hover:SetAllPoints(tile.icon)
 	-- (the game look: the game's own light over an icon, as on its buttons)
-	if GameLook() then
+	if Skin.GameWindows() then
 		hover:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
 		hover:SetBlendMode("ADD")
 	else
-		hover:SetColorTexture(1, 1, 1, Skin.HOVER or 0.05)
+		hover:SetColorTexture(1, 1, 1, Skin.HOVER)
 	end
 	tile:RegisterForClicks("LeftButtonUp", "RightButtonUp") tile.padRight = true
 	tile:SetScript("OnClick", function(self, mouse)
 		local entry = self.entry
 		if not entry then return end
 		if mouse == "RightButton" then return ns.EntryMenu(entry, self) end
-		PinFailed(ns.PinMaster(entry.masters))
+		ns.PinMaster(entry.masters)
 	end)
 	tile:SetScript("OnEnter", function(self)
 		local entry = self.entry
 		if not entry then return end
 		local state = entry.status == "known" and L.CHIP_KNOWN or entry.ignored and L.CHIP_IGNORED
 			or entry.status == "now" and L.CHIP_NOW or L.SECTION_LEVEL:format(entry.level)
-		local lines = { { entry.name, ink.title[1], ink.title[2], ink.title[3] }, { state, 1, 1, 1 } }
+		local lines = { { entry.name, ink.title[1], ink.title[2], ink.title[3] }, { state, Skin.RGB("text") } }
 		if entry.status ~= "known" then
 			for _, npc in ipairs(entry.masters or {}) do lines[#lines + 1] = { L.TAUGHT_BY:format(ns.MasterText(npc)), ink.soft[1], ink.soft[2], ink.soft[3] } end
 			lines[#lines + 1] = { L.PIN_MASTER_HINT, ink.muted[1], ink.muted[2], ink.muted[3] }
@@ -576,7 +578,7 @@ end
 
 -- Your other characters, in a line that opens Wanderer's window of them; the weapons follow it, or your gold.
 local function DrawOthers()
-	local others = W.Characters and W.Characters(true) or {}
+	local others = W.Characters(true) or {}
 	local total = 0
 	for _, who in ipairs(others) do total = total + (who.money or 0) end
 	view.others:SetShown(#others > 0)
@@ -716,10 +718,11 @@ local function Ledger(parent, anchor, gap)
 	line.count:SetPoint("TOPLEFT", line.caption, "BOTTOMLEFT", 0, -4)
 	line.amount = Skin.Text(line, "GameFontNormalLarge", "text")
 	line.amount:SetPoint("RIGHT", line, "RIGHT", 0, 0)
-	-- (the count stops short of the sum: a long one, cut rather than under it)
-	line.count:SetPoint("RIGHT", line.amount, "LEFT", -10, 0)
-	line.count:SetJustifyH("LEFT")
-	if line.count.SetWordWrap then line.count:SetWordWrap(false) end
+	-- (both stop short of the sum, a long one on two lines: DrawSums gives them their width, the line its height)
+	for _, words in ipairs({ line.caption, line.count }) do
+		words:SetJustifyH("LEFT")
+		words:SetWordWrap(true)
+	end
 	local rule = Rule(line)
 	rule:SetPoint("BOTTOMLEFT", line, "BOTTOMLEFT", 0, 0)
 	rule:SetPoint("BOTTOMRIGHT", line, "BOTTOMRIGHT", 0, 0)
@@ -850,7 +853,7 @@ function ns.BuildPage()
 	Wide(view.others.text)
 	view.others.text:SetJustifyH("LEFT")
 	if view.others.text.SetWordWrap then view.others.text:SetWordWrap(false) end
-	view.others:SetScript("OnClick", function() if W.ToggleCharacters then W.ToggleCharacters() end end)
+	view.others:SetScript("OnClick", function() W.ToggleCharacters() end)
 	Skin.Tooltip(view.others, L.OTHERS_DESC)
 	-- The weapon skills, as tiles, their sum beside their title.
 	local weaponsRule
@@ -862,7 +865,7 @@ function ns.BuildPage()
 	view.weapons:SetPoint("TOPLEFT", weaponsRule, "BOTTOMLEFT", 0, -10)
 	Wide(view.weapons, 1)
 	view.tomes = CreateFrame("Button", nil, right)
-	view.tomes:SetPoint("TOPLEFT", view.weapons, "BOTTOMLEFT", 0, -8)
+	view.tomes:SetPoint("TOPLEFT", view.weapons, "BOTTOMLEFT", 0, -16)
 	view.tomes.text = Skin.Text(view.tomes, "GameFontNormalSmall", "text")
 	view.tomes.text:SetPoint("LEFT")
 	view.tomes:SetScript("OnClick", function(self) ns.TomesMenu(self) end)
@@ -872,16 +875,13 @@ function ns.BuildPage()
 		ns.DB().showKnown = value or nil
 		ns.Changed()
 	end, L.SHOW_KNOWN_DESC)
-	view.pin = PageButton(right, L.PIN_TRAINER, 160, 26, function()
-		if not ns.PinClassTrainer() then W.Print(L.PIN_FAILED) end
-	end, L.PIN_TRAINER_DESC)
+	view.pin = PageButton(right, L.PIN_TRAINER, 160, 26, function() ns.PinClassTrainer() end, L.PIN_TRAINER_DESC)
 	view.pin:SetWidth(math.max(160, (view.pin:GetFontString() and U.Measure(view.pin:GetFontString(), "GetStringWidth", 0) or 0) + 30))
 	-- (above the button: beside the ways' title, it fell on the talents planned)
 	view.pin:SetPoint("BOTTOMLEFT", right, "BOTTOMLEFT", 0, 4)
 	view.known:SetPoint("BOTTOMLEFT", view.pin, "TOPLEFT", 0, 8)
 	-- Beside it, for a hunter: the abilities of its pets (Pets.lua).
-	view.pets = PageButton(right, L.PETS_OPEN, 140, 26, function() if ns.TogglePets then ns.TogglePets() end end, L.PETS_OPEN_DESC)
-
+	view.pets = PageButton(right, L.PETS_OPEN, 140, 26, function() ns.TogglePets() end, L.PETS_OPEN_DESC)
 	view.pets:Hide()
 	-- Under the list: the old ranks on your bars, when there are some (a right click: a rank kept on purpose).
 	view.ranks = CreateFrame("Button", nil, page)
@@ -909,24 +909,37 @@ function ns.BuildPage()
 	return page
 end
 
--- The demon tomes still to buy, in a card beside their line: each counted (a tick) or set aside, a click
--- changes it (the card stays, drawn again).
-function ns.TomesMenu(owner)
+-- The demon tomes still to buy, in a card beside their line, the lowest level first, a page of them at a time (a
+-- warlock lacks up to sixty: the card would pass the screen): each counted (a tick) or set aside, a click changes it
+-- (the card stays, drawn again). from: the first one shown.
+local TOMES_SHOWN = 16
+function ns.TomesMenu(owner, from)
 	if not model then return end
-	local actions = {}
+	local tomes, actions = {}, {}
 	for _, entry in ipairs(model.entries) do
-		if entry.kind == "tome" and entry.status ~= "known" then
-			actions[#actions + 1] = { text = entry.name, glyph = entry.ignored and "dot" or "check", role = entry.ignored and "muted" or nil,
-				right = U.CoinsWords(entry.price), hint = entry.ignored and L.COUNT_AGAIN_DESC or L.IGNORE_DESC,
-				onClick = function()
-					ns.Ignore(entry.key, not entry.ignored)
-					model = ns.Build()
-					ns.TomesMenu(owner)
-				end }
-		end
+		if entry.kind == "tome" and entry.status ~= "known" then tomes[#tomes + 1] = entry end
 	end
-	if not actions[1] then return end
-	return Skin.ActionCard(owner, { title = L.SECTION_TOMES, rows = actions, foot = L.TOMES_HINT, width = 280 })
+	if not tomes[1] then return end
+	table.sort(tomes, SortByLevel)
+	from = tomes[from or 1] and from or 1
+	for index = from, math.min(#tomes, from + TOMES_SHOWN - 1) do
+		local entry = tomes[index]
+		actions[#actions + 1] = { text = entry.name, glyph = entry.ignored and "dot" or "check", role = entry.ignored and "muted" or nil,
+			right = U.CoinsWords(entry.price), hint = entry.ignored and L.COUNT_AGAIN_DESC or L.IGNORE_DESC,
+			onClick = function()
+				ns.Ignore(entry.key, not entry.ignored)
+				model = ns.Build()
+				ns.TomesMenu(owner, from)
+			end }
+	end
+	local left = #tomes - (from + TOMES_SHOWN - 1)
+	if left > 0 then
+		actions[#actions + 1] = { text = L.TOMES_NEXT:format(left), glyph = "chevron", onClick = function() ns.TomesMenu(owner, from + TOMES_SHOWN) end }
+	elseif from > 1 then
+		actions[#actions + 1] = { text = L.TOMES_FIRST, glyph = "undo", onClick = function() ns.TomesMenu(owner) end }
+	end
+	return Skin.ActionCard(owner, { title = L.SECTION_TOMES, rows = actions, foot = L.TOMES_HINT,
+		width = math.floor(310 * Skin.TextScale()) }) -- (a tome's rank is the end of its name)
 end
 
 -- The page in its window's room (laid at once, at each change of size): the list takes what the right column leaves, its
@@ -1013,7 +1026,7 @@ end
 
 -- Its amount asked, in gold (the one there to start with).
 local function AskAmount(name, preset, amount)
-	Skin.AskText(L.GOAL_AMOUNT_ASK, tostring(math.floor((amount or 0) / 10000)), function(text)
+	Skin.AskText(L.GOAL_AMOUNT_ASK, ("%.14g"):format((amount or 0) / 10000), function(text)
 		local gold = tonumber((tostring(text or ""):gsub(",", ".")))
 		if gold and gold > 0 then ns.SetGoal(name, gold * 10000, preset) end
 	end, 7)

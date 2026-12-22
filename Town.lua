@@ -9,7 +9,6 @@ local U = W and W.Util
 
 -- (Init only, once Wanderer's check has passed)
 function ns.InitTown()
-	if not (W.TownLine and U) then return end
 	W.TownLine(function()
 		if not ns.class then return nil end
 		local trainer = ns.Build().sums.trainer

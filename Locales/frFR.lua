@@ -4,7 +4,7 @@ local _, ns = ...
 ns.LOCALES.frFR = {
 	TITLE = "Entraînement",
 	ADDON = "Wanderer Training",
-	NEEDS_WANDERER = "Training a besoin d'un Wanderer plus récent (1.4.240 ou plus) : mettez-le à jour.",
+	NEEDS_WANDERER = "Training a besoin d'un Wanderer plus récent (1.4.241 ou plus) : mettez-le à jour.",
 	OPEN_DESC = "Ce que vos maîtres vous réservent, et ce que cela coûtera.",
 	HEADING = "Ce que vos maîtres vous réservent",
 	TAB_TOOLTIP = "Wanderer Training : ce que vos maîtres vous réservent, et ce que cela coûtera. Clic : ouvre ou ferme sa fenêtre.",
@@ -407,4 +407,8 @@ ns.LOCALES.frFR = {
 	STATS_C_PET = "votre familier|vos familiers|votre démon|démon invoqué|serviteur",
 	STATS_C_AFTER = "après|lorsque|quand|chaque fois",
 	STATS_C_WHILE = "pendant que|tant que|durant",
+	GUARD_MORE = "%s et %d de plus",
+	TOMES_NEXT = "La suite (%d)",
+	TOMES_FIRST = "Revenir au début",
+	PETS_HUNTERS = "Ce sont les capacités des familiers de chasseur : ce personnage n'en a pas.",
 }

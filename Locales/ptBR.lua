@@ -4,7 +4,7 @@ local _, ns = ...
 ns.LOCALES.ptBR = {
 	TITLE = "Treinamento",
 	ADDON = "Wanderer Training",
-	NEEDS_WANDERER = "O Wanderer Training precisa de um Wanderer mais recente (1.4.240 ou posterior): atualize-o.",
+	NEEDS_WANDERER = "O Wanderer Training precisa de um Wanderer mais recente (1.4.241 ou posterior): atualize-o.",
 	OPEN_DESC = "O que seus instrutores têm para você, e quanto vai custar.",
 	HEADING = "O que seus instrutores têm para você",
 	TAB_TOOLTIP = "Wanderer Training: o que seus instrutores têm para você, e quanto vai custar. Clique: abre ou fecha a janela.",
@@ -407,4 +407,8 @@ ns.LOCALES.ptBR = {
 	STATS_C_PET = "ajudante|mascote|demônio|lacaio",
 	STATS_C_AFTER = "após|depois de|quando|sempre que",
 	STATS_C_WHILE = "enquanto|durante",
+	GUARD_MORE = "%s e mais %d",
+	TOMES_NEXT = "Próximos (%d)",
+	TOMES_FIRST = "Voltar ao início",
+	PETS_HUNTERS = "São as habilidades dos ajudantes de caçador: este personagem não tem nenhum.",
 }
