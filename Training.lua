@@ -800,7 +800,13 @@ end
 
 function ns.AutoRanks()
 	local settings = ns.Settings()
-	if not (autoReady and settings and settings.ranksAuto ~= false and PlaceAction) or Fighting() then return end
+	if not (autoReady and PlaceAction) then return end
+	-- (turned off: the ranks learned meanwhile are left as they are for good, not put on the bars once turned on again)
+	if not settings or settings.ranksAuto == false then
+		scanned = nil
+		return SeeBests()
+	end
+	if Fighting() then return end
 	if GetCursorInfo and GetCursorInfo() then return end
 	scanned = nil
 	-- (Shift lets these ranks pass for good, not until the next event)
