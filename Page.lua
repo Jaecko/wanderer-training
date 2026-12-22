@@ -12,11 +12,8 @@ local L = ns.L
 local W = Wanderer
 local U = W and W.Util
 local Skin = W and W.Skin
--- (the game's modified clicks on a link: Shift links it in the chat, Ctrl tries an item on; true when done. An older
--- Wanderer has no Util.ItemClick)
-local ItemClick = U and rawget(U, "ItemClick") or function(link)
-	if link and IsModifiedClick() and HandleModifiedItemClick then HandleModifiedItemClick(link) return true end
-end
+-- (the game's modified clicks on a link: Shift links it in the chat, Ctrl tries an item on; true when done. )
+local ItemClick = U and U.ItemClick
 ns.ItemClick = ItemClick -- (the trainers' window too)
 
 local PAGE_HEIGHT = 620 -- (the page's height at first)

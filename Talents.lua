@@ -27,16 +27,6 @@ local Settings = ns.Settings
 
 local SpellOf = ns.TalentSpell
 
--- The tree's size in squares: the columns of each branch and the rows of the tallest.
-local function Measure(tree)
-	local columns, tiers = { 0, 0, 0 }, 0
-	for _, node in ipairs(tree.nodes) do
-		columns[node.branch] = math.max(columns[node.branch], node.column)
-		tiers = math.max(tiers, node.tier)
-	end
-	return columns, tiers
-end
-
 -- The branches' size for a pitch of the squares.
 local function TreeSize(columns, tiers, step)
 	return (columns[1] + columns[2] + columns[3]) * step + 2 * BRANCH_GAP, TOP_ROOM + tiers * step
@@ -53,7 +43,7 @@ end
 local function Place()
 	local tree = view and view.tree
 	if not (tree and window) then return end
-	local columns, tiers = Measure(tree)
+	local columns, tiers = U.TreeSpan(tree.nodes)
 	local shrink = window.gameShrink or 0
 	-- (the plan's line as wide as the window, wrapping: never past it)
 	view.footer:SetWidth(math.max(60, window:GetWidth() - window.margin * 2 - 8))
@@ -192,7 +182,7 @@ local function Create()
 	local first, least, most = { 720, 520 }, { 520, 400 }, { 1200, 900 }
 	local tree = ns.TalentTreeNow()
 	if tree then
-		local columns, tiers = Measure(tree)
+		local columns, tiers = U.TreeSpan(tree.nodes)
 		first = { WindowSize(columns, tiers, STEP, shrink) }
 		least = { WindowSize(columns, tiers, STEP_LEAST, shrink) }
 		most = { WindowSize(columns, tiers, STEP_MOST, shrink) }
