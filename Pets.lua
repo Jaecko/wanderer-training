@@ -33,10 +33,8 @@ local function Hunter() return ns.class == "HUNTER" end
 
 -- The other addons, asked each time (never kept): nil when they are not there or turned off.
 local function Maps()
-	local found = _G.WandererMaps
-	if type(found) ~= "table" or not found.Go then return nil end
-	if found.IsOn and not found.IsOn() then return nil end
-	return found
+	local found = U.Sister("WandererMaps")
+	return found and found.Go and found or nil
 end
 local function Bestiary(id)
 	local found = _G.WandererBestiary
@@ -89,7 +87,7 @@ end
 
 local function BeastName(id)
 	local beast = ns.PET_BEASTS and ns.PET_BEASTS[id]
-	return (ns.PET_NAMES and ns.PET_NAMES[id]) or (beast and beast[1]) or ("#" .. tostring(id))
+	return W.CreatureName(id) or (beast and beast[1]) or ("#" .. tostring(id))
 end
 
 -- The words after a beast's name: a rare, an elite, a boss (the game's own words).
@@ -448,7 +446,7 @@ local function Create()
 				end
 				ns.DrawPets()
 			end)
-			search:SetPoint("TOPLEFT", content, "TOPLEFT", 4, -2)
+			search:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -2)
 
 			-- The ability chosen.
 			local area = CreateFrame("Frame", nil, content)

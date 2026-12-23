@@ -370,7 +370,7 @@ local function Dress(line)
 	if line.wandererDressed then return end
 	line.wandererDressed = true
 	-- Under the mouse: Learn (over the price), the "..." left of it (the same card as the right click).
-	local act = Skin.SmallButton(line, "", function(self) if self.run then self.run() end end, nil, 24)
+	local act = Skin.SmallButton(line, "", function(self) if self.run then self.run() end end)
 	act:SetPoint("RIGHT", line, "RIGHT", -4, 0)
 	act:SetFrameLevel(line:GetFrameLevel() + 3)
 	act:Hide()
@@ -408,8 +408,9 @@ local function DrawList()
 		line:Fill(row, false, values, chip, tone)
 		-- (a title as written: its coins would not survive the capitals)
 		if row and row.header then
-			line.header:SetText(row.title .. "   " .. row.count .. (row.price > 0 and ("   " .. U.Coins(row.price)) or "")
+			line.header:SetText((Skin.GameWindows() and row.title or U.Upper(row.title)) .. "   " .. row.count .. (row.price > 0 and ("   " .. U.Coins(row.price)) or "")
 				.. (row.note and ("   " .. Skin.Colorize(row.note, "muted")) or ""))
+			line.header:SetTextColor(Skin.RGB(Skin.GameWindows() and "label" or "kicker"))
 		end
 		line.act:SetLabel(actionText or "")
 		line.act.run = row and action or nil
@@ -562,12 +563,12 @@ local function FitWidths(width)
 end
 
 local function Create()
-	local margin = Skin.Margin() + 10
+	local margin = Skin.Margin() + 8
 	local gameLook = Skin.GameWindows()
 	-- (the game look: the name in the game's bar, the money and the game's window on the line of the cog, the rule
 	-- right under it; the window as much less tall)
 	local ruleTop = gameLook and GAME_RULE or (margin + 50)
-	window = Skin.Window({ name = "WandererTrainingTrainer", title = L.TRAINER_TITLE, titleFont = "GameFontNormalLarge", margin = 10,
+	window = Skin.Window({ name = "WandererTrainingTrainer", title = L.TRAINER_TITLE,
 		settings = "ext:training",
 		-- (the heading's "?": what this window offers at the trainer)
 		help = L.TRAINER_HELP, point = { "TOPLEFT", UIParent, "TOPLEFT", 24, -110 }, save = "trainingTrainerPos",
@@ -612,14 +613,14 @@ local function Create()
 			end, function()
 				if ns.ShowFound(rows, list, query, function(row) return row.service and row.service.name end) then DrawList() end
 			end)
-			view.search:SetPoint("TOPLEFT", rule, "BOTTOMLEFT", 4, -10)
+			view.search:SetPoint("TOPLEFT", rule, "BOTTOMLEFT", 0, -10)
 			-- On the right: what you play, the buttons, the sums.
 			local width = WIDTH - margin * 2 - LIST - GAP
 			local right = CreateFrame("Frame", nil, self)
 			right:SetPoint("TOPLEFT", rule, "BOTTOMLEFT", LIST + GAP, -14)
 			right:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -margin, margin)
 			view.right, view.rule = right, rule
-			view.waysTitle = Skin.Caps(right, L.WAYS)
+			view.waysTitle = Skin.Caps(right, L.WAYS, "kicker")
 			view.waysTitle:SetPoint("TOPLEFT", right, "TOPLEFT", 0, 0)
 			view.ways = ns.WaysGrid(right, width, WAY)
 			view.ways:SetPoint("TOPLEFT", view.waysTitle, "BOTTOMLEFT", 0, -12)
@@ -633,7 +634,7 @@ local function Create()
 			view.note = Skin.Text(right, "GameTooltipTextSmall", "muted")
 			view.note:SetWidth(width)
 			view.note:SetJustifyH("LEFT")
-			view.all = Skin.SmallButton(right, "", function(btn) Buy(btn.plan or {}) end, L.LEARN_EVERYTHING_DESC, 26)
+			view.all = Skin.SmallButton(right, "", function(btn) Buy(btn.plan or {}) end, L.LEARN_EVERYTHING_DESC, Skin.BUTTON.normal)
 			view.nextLevel = Skin.SummaryLine(right, nil, "")
 			view.nextLevel:ClearAllPoints()
 			view.nextLevel:SetWidth(width)
@@ -645,7 +646,7 @@ local function Create()
 			view.ranks:SetWidth(width)
 			view.ranks:SetJustifyH("LEFT")
 			view.ranksUpdate = Skin.SmallButton(right, L.RANKS_UPDATE, function(btn, mouse) ns.RanksClick(btn, mouse) end,
-				function() return ns.RanksTooltip() end, 26)
+				function() return ns.RanksTooltip() end, Skin.BUTTON.normal)
 			view.ranksUpdate:RegisterForClicks("LeftButtonUp", "RightButtonUp") view.ranksUpdate.padRight = true
 			view.ranksUpdate:SetPoint("TOPLEFT", view.ranks, "BOTTOMLEFT", 0, -8)
 			view.ranks:Hide()

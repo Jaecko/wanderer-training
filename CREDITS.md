@@ -8,7 +8,7 @@ Wanderer Training is free software under the GNU General Public License, version
   masters (Data/WhatsTraining and Data/Weapons.lua). Wanderer Training began as a different take on it.
 - The CMaNGOS classic database, https://github.com/cmangos/classic-db (GNU GPL v3): where the class trainers and
   the weapon masters stand in the world (Data/Places.lua).
-- pfQuest by Shagu, https://github.com/shagu/pfQuest (MIT licence, notice below): which side each trainer serves, and where the beasts of the pet page stand and what they are called (Data/PetBeasts.lua, Data/PetNames_*.lua).
+- pfQuest by Shagu, https://github.com/shagu/pfQuest (MIT licence, notice below): which side each trainer serves, and where the beasts of the pet page stand (Data/PetBeasts.lua); what they are called comes from Wanderer, which holds the creatures' names for the whole family.
 - The CMaNGOS classic database again for the pet page: the tameable beasts, their levels, families and ranks. Which abilities each beast teaches comes from the game's own table CreatureSpellData (classic era client, read through wago.tools); the abilities, their ranks and the families that can learn them from the game's tables of WoW Forever (Data/Pets.lua). All three are built by a script kept with the project's tools (build_pets.js).
 
 World of Warcraft and its content are trademarks and copyrights of Blizzard Entertainment.

@@ -214,11 +214,14 @@ local function Create()
 			view.titles, view.buttons = {}, {}
 			for branch = 1, 3 do view.titles[branch] = Skin.Text(view, "GameFontNormal", "gold") view.titles[branch]:SetJustifyH("LEFT") view.titles[branch]:SetWordWrap(false) end
 			view.MakeButton = MakeButton
-			view.empty = Skin.Text(self, "GameTooltipText", "muted")
-			view.empty:SetPoint("TOP", self, "TOP", 0, -120)
-			view.empty:SetText(L.PLAN_NONE)
+			-- (under the heading)
+			local top = -(self.bodyTop + Skin.EMPTY_TOP)
+			view.empty = Skin.Empty(self, L.PLAN_NONE)
+			view.empty:ClearAllPoints()
+			view.empty:SetPoint("TOPLEFT", self, "TOPLEFT", self.margin, top)
+			view.empty:SetPoint("TOPRIGHT", self, "TOPRIGHT", -self.margin, top)
 			view.loading = Skin.Loading(self)
-			view.loading:SetPoint("TOP", self, "TOP", 0, -120)
+			view.loading:SetPoint("TOP", self, "TOP", 0, top)
 			view.footer = Skin.Text(self, "GameTooltipText", "text")
 			view.footer:SetJustifyH("LEFT")
 			-- (the buttons keep to the window's foot)

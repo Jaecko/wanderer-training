@@ -20,7 +20,7 @@ local CODE_CHARS = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWX
 ns.TALENT_MOST, ns.TALENT_FIRST_LEVEL, ns.TALENT_LAST_LEVEL = MOST, FIRST_LEVEL, LAST_LEVEL
 
 local tree -- the game's tree as last read: { nodes, names, byId, from, order }
-local plans = U and U.Signal and U.Signal() -- (an older core may have none: Init says to update it)
+local plans = U.Signal()
 local undo, redo = {}, {} -- plan -> lists of steps (this session only)
 
 -- The tree ---------------------------------------------------------------------------------------------------

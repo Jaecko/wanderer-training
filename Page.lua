@@ -22,8 +22,8 @@ local GAP = 36 -- between the list and the right column
 local BAR_ROOM = 12 -- the right column's scroll bar, at the page's edge
 local LEAST_LIST = 260 -- the list, at the least
 local rightWidth = 332 -- (its width now)
--- (the kit's row: the list fits the page; read as it is, an older Wanderer has none)
-local ROW = (Skin and rawget(Skin, "ROW") or { normal = 34 }).normal
+-- (the kit's row: the list fits the page)
+local ROW = Skin.ROW.normal
 -- (a row as tall as its two lines of words need, larger words included)
 function ns.RowHeight()
 	-- (what larger words add to a line of the name; the chip keeps its own height)
@@ -38,8 +38,6 @@ end
 local WAY = 30 -- a way's icon
 local RANKS_ROOM = 44 -- the line of the old ranks, under the list
 local SEARCH_ROOM = 34 -- the field to look for a spell, over the list
--- (the book's titles, in Morpheus: Latin letters only)
-local NON_LATIN = { ruRU = true, koKR = true, zhCN = true, zhTW = true }
 
 local page, list, view = nil, nil, {}
 local rows = {} -- what the list shows
@@ -49,7 +47,7 @@ local query = "" -- what is looked for (folded), "" for nothing
 -- The inks, on the night of a Wanderer window.
 local ink = {
 	text = Skin.COLORS.text, soft = Skin.COLORS.soft, muted = Skin.COLORS.muted, title = Skin.COLORS.gold,
-	rule = { Skin.COLORS.gold[1], Skin.COLORS.gold[2], Skin.COLORS.gold[3], 0.2 }, hover = { 1, 1, 1, rawget(Skin, "HOVER") or 0.05 },
+	rule = { Skin.COLORS.gold[1], Skin.COLORS.gold[2], Skin.COLORS.gold[3], 0.2 }, hover = { 1, 1, 1, Skin.HOVER },
 	track = { 1, 1, 1, 0.08 }, good = Skin.COLORS.good,
 }
 
@@ -58,18 +56,6 @@ local function Ink(text, color)
 	return U.Colorize(text, color[1], color[2], color[3])
 end
 local function Paint(region, color) region:SetTextColor(color[1], color[2], color[3]) end
--- (the game look drawn: the game's own fonts and pictures in place of the book's)
-local function Lettering(region, size)
-	-- (the game look: the game's large gold titles, as in its own windows)
-	if Skin.GameWindows() and _G.GameFontNormalLarge then
-		region:SetFontObject(Skin.FontFor("GameFontNormalLarge"))
-		return
-	end
-	local font = Skin.FontPath("morpheus")
-	if NON_LATIN[GetLocale and GetLocale() or "enUS"] then font = _G.GameFontNormal and _G.GameFontNormal:GetFont() or "Fonts\\FRIZQT__.TTF" end
-	region:SetFont(font, size * Skin.TextScale(), "")
-end
-
 -- Money in the ink of the page, with the coins' own icons.
 local function Coins(copper, color) return U.Coins(math.max(0, copper or 0), color or ink.text) end
 
@@ -386,14 +372,16 @@ local function DrawList()
 		ns.MarkFound(line, entry ~= nil and query ~= "" and U.Matches(entry.name, query, true))
 		Hover(line)
 		if line.chip:IsShown() then Paint(line.chip.text, ink.soft) end
-		-- A title: the book's lettering, its count, its sum, a fine rule under it.
+		-- A section's title: small capitals, its count, its sum, a fine rule under it.
 		local heading = row and row.header and not row.spacer
 		line.rule:SetShown(heading or false)
 		line.sum:SetShown(heading or false)
 		if heading then
-			Lettering(line.header, 17)
-			line.header:SetText(row.title .. "   " .. Ink(tostring(row.count), ink.muted))
-			Paint(line.header, ink.title)
+			local title = row.title
+			if Skin.GameWindows() then line.header:SetFontObject(Skin.FontFor("GameFontNormalSmall"))
+			else title = U.Upper(title) end
+			line.header:SetText(title .. "   " .. Ink(tostring(row.count), ink.muted))
+			line.header:SetTextColor(Skin.RGB("kicker"))
 			Tint(line.rule)
 			line.sum:SetText(row.price > 0 and Coins(row.price) or "")
 		elseif row and row.spacer then
@@ -630,7 +618,7 @@ local function DrawWeapons()
 	local last = view.tomes:IsShown() and view.tomes or view.weapons
 	local top, bottom = view.right:GetTop(), last:GetBottom()
 	local stacked = ns.class == "HUNTER" and not view.petsSide
-	local foot = (view.known:GetHeight() or 20) + 8 + (view.pin:GetHeight() or 26) + 4 + (stacked and (view.pets:GetHeight() or 26) + 8 or 0)
+	local foot = (view.known:GetHeight() or 20) + 8 + (view.pin:GetHeight() or Skin.BUTTON.normal) + 4 + (stacked and (view.pets:GetHeight() or Skin.BUTTON.normal) + 8 or 0)
 	local room = view.pageHeight or PAGE_HEIGHT
 	local need = (top and bottom) and math.ceil(top - bottom + 12 + foot) or 0
 	view.known:ClearAllPoints()
@@ -640,13 +628,12 @@ local function DrawWeapons()
 		view.known:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -12)
 		view.pin:SetPoint("TOPLEFT", view.known, "BOTTOMLEFT", 0, -8)
 	else
-		view.pin:SetPoint("BOTTOMLEFT", view.right, "BOTTOMLEFT", 0, 4 + (stacked and (view.pets:GetHeight() or 26) + 8 or 0))
+		view.pin:SetPoint("BOTTOMLEFT", view.right, "BOTTOMLEFT", 0, 4 + (stacked and (view.pets:GetHeight() or Skin.BUTTON.normal) + 8 or 0))
 		view.known:SetPoint("BOTTOMLEFT", view.pin, "TOPLEFT", 0, 8)
 	end
 	if stacked then view.pets:SetPoint("TOPLEFT", view.pin, "BOTTOMLEFT", 0, -8)
 	else view.pets:SetPoint("LEFT", view.pin, "RIGHT", 8, 0) end
-	view.right:SetHeight(math.max(room, need))
-	view.scrollTo(view.offset or 0)
+	view.scroll:SetTotal(math.max(room, need), room)
 end
 
 -- The old ranks on your bars: a line under the list (the list a little shorter while it shows), its button.
@@ -693,12 +680,9 @@ local function Wide(frame, height)
 	return frame
 end
 
--- A small title of the right column, in the book's lettering, a rule under it.
+-- A small title of the right column, a rule under it.
 local function Title(parent, text)
-	local title = parent:CreateFontString(nil, "OVERLAY")
-	Lettering(title, 15)
-	title:SetText(text)
-	Paint(title, ink.title)
+	local title = Skin.Caps(parent, text, "kicker")
 	local rule = Rule(parent)
 	rule:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
 	Wide(rule)
@@ -769,31 +753,18 @@ function ns.BuildPage()
 	end, function()
 		if ns.ShowFound(rows, list, query, function(row) return row.entry and row.entry.name end) then DrawList() end
 	end)
-	view.search:SetPoint("TOPLEFT", page, "TOPLEFT", 4, -2)
+	view.search:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -2)
 	-- On the right (held to the page's right side and its whole height: the page takes the room its host gives; the
 	-- window's heading says what the page is). Short of height, it scrolls (the wheel, a bar beside it).
-	view.scroll = CreateFrame("ScrollFrame", nil, page)
+	view.scroll = Skin.Scroller(page)
 	view.scroll:SetPoint("TOPRIGHT", page, "TOPRIGHT", -BAR_ROOM, 0)
 	view.scroll:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -BAR_ROOM, 0)
-	view.scroll:EnableMouseWheel(true)
 	wide[#wide + 1] = view.scroll
 	view.scroll:SetWidth(rightWidth)
-	local right = CreateFrame("Frame", nil, view.scroll)
-	view.scroll:SetScrollChild(right)
+	local right = view.scroll.canvas
 	wide[#wide + 1] = right
 	right:SetSize(rightWidth, PAGE_HEIGHT)
 	view.right = right
-	view.offset = 0
-	function view.scrollTo(offset)
-		local most = math.max(0, (right:GetHeight() or 0) - (view.pageHeight or PAGE_HEIGHT))
-		view.offset = math.max(0, math.min(most, math.floor(offset + 0.5)))
-		view.scroll:SetVerticalScroll(view.offset)
-		view.bar:Set(right:GetHeight() or 0, view.pageHeight or PAGE_HEIGHT, view.offset)
-	end
-	view.bar = Skin.ScrollBar(page, function(offset) view.scrollTo(offset) end)
-	view.bar:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, 0)
-	view.bar:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
-	view.scroll:SetScript("OnMouseWheel", function(_, delta) view.scrollTo(view.offset - delta * 40) end)
 	-- What you play: the icons of your talent trees.
 	local waysTitle, waysRule = Title(right, L.WAYS)
 	waysTitle:SetPoint("TOPLEFT", right, "TOPLEFT", 0, -6)
@@ -875,13 +846,13 @@ function ns.BuildPage()
 		ns.DB().showKnown = value or nil
 		ns.Changed()
 	end, L.SHOW_KNOWN_DESC)
-	view.pin = PageButton(right, L.PIN_TRAINER, 160, 26, function() ns.PinClassTrainer() end, L.PIN_TRAINER_DESC)
+	view.pin = PageButton(right, L.PIN_TRAINER, 160, Skin.BUTTON.normal, function() ns.PinClassTrainer() end, L.PIN_TRAINER_DESC)
 	view.pin:SetWidth(math.max(160, (view.pin:GetFontString() and U.Measure(view.pin:GetFontString(), "GetStringWidth", 0) or 0) + 30))
 	-- (above the button: beside the ways' title, it fell on the talents planned)
 	view.pin:SetPoint("BOTTOMLEFT", right, "BOTTOMLEFT", 0, 4)
 	view.known:SetPoint("BOTTOMLEFT", view.pin, "TOPLEFT", 0, 8)
 	-- Beside it, for a hunter: the abilities of its pets (Pets.lua).
-	view.pets = PageButton(right, L.PETS_OPEN, 140, 26, function() ns.TogglePets() end, L.PETS_OPEN_DESC)
+	view.pets = PageButton(right, L.PETS_OPEN, 140, Skin.BUTTON.normal, function() ns.TogglePets() end, L.PETS_OPEN_DESC)
 	view.pets:Hide()
 	-- Under the list: the old ranks on your bars, when there are some (a right click: a rank kept on purpose).
 	view.ranks = CreateFrame("Button", nil, page)
@@ -895,7 +866,7 @@ function ns.BuildPage()
 	ranksRule:SetPoint("TOPLEFT", view.ranks, "TOPLEFT", 4, 0)
 	ranksRule:SetPoint("TOPRIGHT", view.ranks, "TOPRIGHT", -14, 0)
 	Tint(ranksRule)
-	view.ranks.update = PageButton(view.ranks, L.RANKS_UPDATE, 110, 26, function(self, mouse) ns.RanksClick(self, mouse) end,
+	view.ranks.update = PageButton(view.ranks, L.RANKS_UPDATE, 110, Skin.BUTTON.small, function(self, mouse) ns.RanksClick(self, mouse) end,
 		function() return ns.RanksTooltip() end)
 	view.ranks.update:RightClicks()
 	view.ranks.update:SetWidth(math.max(110, (view.ranks.update:GetFontString() and U.Measure(view.ranks.update:GetFontString(), "GetStringWidth", 0) or 0) + 30))

@@ -592,10 +592,10 @@ end
 
 local scanned -- { count (the buttons to update), spells = { { id, best, slots, kept } },
 -- macros (ScanMacros'), macroCount (those that can be rewritten) }
-local ranks = U and U.Signal and U.Signal() -- (an older core may have none: Init says to update it)
+local ranks = U.Signal()
 
 -- Read again at the next look; the places that show it told (a moment after: many changes come at once).
-local tell = ranks and U.Debounce(0.2, ranks.Fire)
+local tell = U.Debounce(0.2, ranks.Fire)
 function ns.RanksChanged()
 	scanned = nil
 	if tell then tell() end
