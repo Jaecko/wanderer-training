@@ -517,6 +517,9 @@ local function OpenSheet()
 	sheet:Open()
 end
 
+local refreshStats
+function ns.RefreshStats() if refreshStats then refreshStats() end end
+
 -- Attached with the calculator (TalentPanel.lua), once the game's talent window exists.
 function ns.AttachStats(talents)
 	if button or not talents then return end
@@ -535,6 +538,7 @@ function ns.AttachStats(talents)
 		if On() and settings.talentsStatsOpen then OpenSheet() else sheet:Hide() end
 	end
 	frame:HookScript("OnShow", Shown)
+	refreshStats = function() if frame:IsShown() then Shown() end end
 	frame:HookScript("OnHide", function()
 		hovered = nil
 		sheet:Hide()

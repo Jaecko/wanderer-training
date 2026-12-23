@@ -10,7 +10,7 @@ local U = W and W.Util
 -- (Init only, once Wanderer's check has passed)
 function ns.InitTown()
 	W.TownLine(function()
-		if not ns.class then return nil end
+		if not (ns.class and ns.Settings()) then return nil end
 		local trainer = ns.Build().sums.trainer
 		if trainer.count <= 0 then return nil end
 		-- (only where a trainer of your class stands: never the way to a far capital from a village inn)

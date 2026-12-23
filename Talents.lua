@@ -248,6 +248,8 @@ function ns.ToggleTalents()
 	window:Open()
 end
 
+function ns.CloseTalents() if window then window:Hide() end end
+
 -- Training's own window, shown and in front (a controller plans there: the game's tree is out of its reach).
 function ns.ShowOwnTalents()
 	if not Settings() then return ns.SayOff() end

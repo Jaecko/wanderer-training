@@ -20,6 +20,8 @@ local Settings = ns.Settings
 -- Drawn again a moment after a change (many come at once); the launcher's word kept in step.
 local function Refresh()
 	if not ns.class then return end
+	-- (turned off: nothing worked out, nothing waits)
+	if not Settings() then attention = false return end
 	attention = ns.Build().sums.trainer.count > 0
 	ns.Draw()
 	ns.DrawTrainer()
@@ -37,7 +39,7 @@ function ns.Attention() return attention end
 -- Lines { text, role } (also .text, .role).
 local function Line(text, role) return { text, role, text = text, role = role } end
 function ns.Summary()
-	if not ns.class then return nil end
+	if not (ns.class and Settings()) then return nil end
 	local model = ns.Build()
 	local now, lines = model.sums.trainer, {}
 	if now.count > 0 then
@@ -134,9 +136,28 @@ local function Attach()
 	ns.RefreshBook()
 end
 
--- The button on the book only while Wanderer is on (off: nothing of Training on the game's windows).
+-- The button on the book only while Training is on (off: nothing of it on the game's windows).
 function ns.RefreshBook()
 	if launcher then launcher:SetShown(Settings() ~= nil) end
+end
+
+-- Turned on or off (its own switch, or Wanderer's): its windows closed and its pieces taken off the game's, or all back.
+local wasOn
+local CLOSE, REFRESH = { "CloseTalents", "ClosePets", "CloseTrainer" }, { "RefreshTalentPanel", "RefreshStats" }
+local function Each(names)
+	for _, name in ipairs(names) do if ns[name] then ns[name]() end end
+end
+function ns.Switched()
+	ns.RefreshBook()
+	local on = Settings() ~= nil
+	if on == wasOn then return end
+	wasOn = on
+	if not on then
+		if window then window:Hide() end
+		Each(CLOSE)
+	end
+	Each(REFRESH)
+	ns.Changed()
 end
 
 -- Opening ---------------------------------------------------------------------------------------------------------
@@ -201,50 +222,53 @@ function ns.Init()
 		slash = "/wtraining",
 		title = L.ADDON,
 		news = L.NEWS_LINES,
-		defaults = { trainer = true, talentsReminder = true, spellTips = true,
+		defaults = { enabled = true, trainer = true, talentsReminder = true, spellTips = true,
 			talentsPanel = true, talentsMarks = true, talentsGuard = true, talentsStats = true, talentsStatsOpen = false, ranksAuto = true },
 		launcher = { label = L.TITLE, open = function() ns.Toggle() end, attention = function() return ns.Attention() end,
 			summary = function() return ns.Summary() end },
-		-- (Wanderer turned on or off: the book's button with it)
-		refresh = function() ns.RefreshBook() end,
+		-- (Wanderer turned on or off, another profile: its windows and its pieces with it)
+		refresh = function() ns.Switched() end,
 		-- (the trainers' window replaced: Wanderer's own "Learn all" at the trainer steps aside)
 		takes = { trainerWindow = function() local settings = Settings() return settings ~= nil and settings.trainer ~= false end },
 		-- (as every page: the essentials, the talent planner, the rest folded)
 		options = function(o)
-			o.Button(L.TITLE, L.OPEN, L.OPEN_DESC, function()
+			local enabled = o.Checkbox("training", "enabled", L.ENABLE, L.ENABLE_DESC, ns.Switched)
+			local on = o.IsOn("training", "enabled")
+			o.Under(o.Button(L.TITLE, L.OPEN, L.OPEN_DESC, function()
 				o.CloseSettings()
 				ns.Open()
-			end)
-			o.Checkbox("training", "trainer", L.TRAINER_OPTION, L.TRAINER_OPTION_DESC)
-			o.Checkbox("training", "spellTips", L.SPELL_TIPS, L.SPELL_TIPS_DESC)
-			o.Checkbox("training", "ranksAuto", L.RANKS_AUTO, L.RANKS_AUTO_DESC)
+			end), enabled, on)
+			o.Under(o.Checkbox("training", "trainer", L.TRAINER_OPTION, L.TRAINER_OPTION_DESC), enabled, on)
+			o.Under(o.Checkbox("training", "spellTips", L.SPELL_TIPS, L.SPELL_TIPS_DESC), enabled, on)
+			o.Under(o.Checkbox("training", "ranksAuto", L.RANKS_AUTO, L.RANKS_AUTO_DESC), enabled, on)
 
 			-- (a new level: the talent your plan takes, on Wanderer's card or in a notice)
 			o.Header(L.SECTION_AT_LEVEL)
-			o.Checkbox("training", "talentsReminder", L.PLAN_REMIND, L.PLAN_REMIND_DESC)
+			o.Under(o.Checkbox("training", "talentsReminder", L.PLAN_REMIND, L.PLAN_REMIND_DESC), enabled, on)
 
 			o.Header(L.PLAN_TITLE)
-			o.Button(L.PLAN_TITLE, L.OPEN, L.PLAN_OPEN_DESC, function()
+			o.Under(o.Button(L.PLAN_TITLE, L.OPEN, L.PLAN_OPEN_DESC, function()
 				o.CloseSettings()
 				ns.ToggleTalents()
-			end)
-			o.Checkbox("training", "talentsPanel", L.CALC_OPTION, L.CALC_OPTION_DESC)
-			o.Checkbox("training", "talentsMarks", L.MARKS_OPTION, L.MARKS_OPTION_DESC)
-			o.Checkbox("training", "talentsGuard", L.GUARD_OPTION, L.GUARD_OPTION_DESC)
-			o.Checkbox("training", "talentsStats", L.STATS_OPTION, L.STATS_OPTION_DESC)
+			end), enabled, on)
+			o.Under(o.Checkbox("training", "talentsPanel", L.CALC_OPTION, L.CALC_OPTION_DESC), enabled, on)
+			o.Under(o.Checkbox("training", "talentsMarks", L.MARKS_OPTION, L.MARKS_OPTION_DESC), enabled, on)
+			o.Under(o.Checkbox("training", "talentsGuard", L.GUARD_OPTION, L.GUARD_OPTION_DESC), enabled, on)
+			o.Under(o.Checkbox("training", "talentsStats", L.STATS_OPTION, L.STATS_OPTION_DESC), enabled, on)
 
 			-- (a hunter's pets: their abilities in a window of their own)
 			if ns.class == "HUNTER" then
 				o.Header(L.PETS_TITLE)
-				o.Button(L.PETS_TITLE, L.OPEN, L.PETS_OPEN_DESC, function()
+				o.Under(o.Button(L.PETS_TITLE, L.OPEN, L.PETS_OPEN_DESC, function()
 					o.CloseSettings()
 					ns.TogglePets()
-				end)
+				end), enabled, on)
 			end
 
 			o.Header(L.RANKS_KEPT_OPTION, { advanced = true })
 			local forget = o.Button(L.RANKS_KEPT_OPTION, L.FORGET, L.RANKS_FORGET_DESC, function() ns.ForgetKeptRanks() end)
 			-- (with a controller: the top button keeps a rank)
+			o.Under(forget, enabled, on)
 			if type(forget) == "table" then forget.descPad = L.RANKS_FORGET_DESC_PAD end
 		end,
 	})
@@ -283,7 +307,7 @@ function ns.Init()
 		if event == "INSPECT_READY" then
 			-- (hidden by the game now and then: Outfits' sheet reads them again when asked)
 			local unit = U.UnitOf(U.Clean(arg))
-			if unit then ns.ReadInspected(unit) end
+			if unit and Settings() then ns.ReadInspected(unit) end
 			return
 		end
 		if event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_REGEN_DISABLED" then return ns.TalentPanelEvent(event) end

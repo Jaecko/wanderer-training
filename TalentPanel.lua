@@ -919,6 +919,10 @@ local function MakeButtons()
 	frame.wandererCalc = open
 end
 
+-- Training turned on or off while the game's window is there: its pieces follow.
+local refreshPanel
+function ns.RefreshTalentPanel() if refreshPanel then refreshPanel() end end
+
 -- Attached once the game's talent window exists.
 function ns.AttachTalents()
 	if overlay then return end
@@ -930,7 +934,7 @@ function ns.AttachTalents()
 	MakePanel()
 	MakeButtons()
 	local function Shown()
-		-- (Wanderer off: nothing of Training on the game's window, its button neither)
+		-- (turned off: nothing of Training on the game's window, its button neither)
 		frame.wandererCalc:SetShown(On())
 		if not On() then return panel:Hide() end
 		local settings = Settings()
@@ -938,6 +942,10 @@ function ns.AttachTalents()
 		C_Timer.After(0, DrawAll)
 	end
 	frame:HookScript("OnShow", Shown)
+	refreshPanel = function()
+		if frame:IsShown() then Shown() end
+		DrawAll()
+	end
 	frame:HookScript("OnHide", function()
 		SetSimulating(false)
 		panel:Hide()

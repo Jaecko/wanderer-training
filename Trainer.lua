@@ -758,6 +758,9 @@ GiveBack = function()
 	end
 end
 
+-- Turned off at the trainer: the game's window back, for this visit too.
+function ns.CloseTrainer() if window and window:IsShown() then GiveBack() end end
+
 local function Leave()
 	purchase = purchase + 1
 	buying = false

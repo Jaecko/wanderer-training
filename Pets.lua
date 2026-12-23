@@ -553,6 +553,8 @@ function ns.TogglePets()
 	window:Open()
 end
 
+function ns.ClosePets() if window then window:Hide() end end
+
 -- (read by the tests)
 function ns.PetsState() return lastList, lastPet end
 function ns.PetsRows() return leftRows, rightRows end

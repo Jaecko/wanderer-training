@@ -14,8 +14,11 @@ local Skin = W and W.Skin
 local HONORED = 6 -- the standing that takes 10 % off at a trainer (Forever)
 local DISCOUNT = 10
 
--- Your settings of Wanderer Training (nil: Wanderer off).
-function ns.Settings() return W.Settings("training") end
+-- Your settings of Wanderer Training (nil: Wanderer off, or Training itself by its own switch: nothing of it runs then).
+function ns.Settings()
+	local settings = W.Settings("training")
+	return settings and settings.enabled ~= false and settings or nil
+end
 
 -- One of them changed by a click in a window: in every profile of this character, as the settings' own boxes do.
 function ns.KeepSetting(key, value)
