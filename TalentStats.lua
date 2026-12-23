@@ -410,7 +410,7 @@ end
 
 local function MakeSheet()
 	sheet = Skin.Window({ name = "WandererTrainingTalentStats", kind = "sheet", parent = _G.PlayerSpellsFrame, title = L.STATS_TITLE,
-		settings = "ext:training", help = L.STATS_HELP, sounds = false, gap = 6,
+		settings = "ext:training#TRAINING_TALENTSSTATS", help = L.STATS_HELP, sounds = false, gap = 6,
 		key = "talentStats", still = "height", width = 360, height = 600, minWidth = 320, maxWidth = 520,
 		onClose = function(self)
 			ns.KeepSetting("talentsStatsOpen", false)

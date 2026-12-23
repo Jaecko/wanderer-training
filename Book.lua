@@ -212,7 +212,7 @@ end
 function ns.Init()
 	if not (W and W.RegisterExtension) then return end
 	-- (built on Wanderer's API 38: an older Wanderer is only asked to update, nothing of it is called)
-	if (W.API or 1) < 44 then return W.Print(L.NEEDS_WANDERER) end -- (43: the shared words, durations, letters)
+	if (W.API or 1) < 45 then return W.Print(L.NEEDS_WANDERER) end -- (45: the windows' own settings from their cog)
 	ns.SayOff = W.ExtensionKit("training", L).SayOff
 	refresh = U.Debounce(0.2, Refresh)
 	redraw = U.Debounce(0.2, function() ns.Draw(true) end)
@@ -222,6 +222,7 @@ function ns.Init()
 		slash = "/wtraining",
 		title = L.ADDON,
 		news = L.NEWS_LINES,
+		newSettings = { "TRAINING_TALENTSSTATS" }, -- (what the version published before did not have)
 		defaults = { enabled = true, trainer = true, talentsReminder = true, spellTips = true,
 			talentsPanel = true, talentsMarks = true, talentsGuard = true, talentsStats = true, talentsStatsOpen = false, ranksAuto = true },
 		launcher = { label = L.TITLE, open = function() ns.Toggle() end, attention = function() return ns.Attention() end,

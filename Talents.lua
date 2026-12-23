@@ -204,7 +204,7 @@ local function Create()
 	local most = { WindowSize(columns, tiers, STEP_MOST, shrink) }
 	least[1], least[2] = math.max(least[1], 440), math.max(least[2], 360)
 	most[1], most[2] = math.max(most[1], first[1]), math.max(most[2], first[2])
-	window = Skin.Window({ name = "WandererTrainingTalents", title = L.PLAN_TITLE, settings = "ext:training",
+	window = Skin.Window({ name = "WandererTrainingTalents", title = L.PLAN_TITLE, settings = { "ext:training", "TRAINING_TALENTSREMINDER", "TRAINING_TALENTSPANEL", "TRAINING_TALENTSMARKS", "TRAINING_TALENTSGUARD", "TRAINING_TALENTSSTATS" },
 		-- (its foot full of buttons: the "?" in the heading)
 		help = L.PLAN_HELP, point = { "CENTER", UIParent, "CENTER", 0, 40 }, save = "trainingTalentsPos",
 		key = "trainingTalents", width = first[1], height = first[2], minWidth = least[1], minHeight = least[2], maxWidth = most[1], maxHeight = most[2],

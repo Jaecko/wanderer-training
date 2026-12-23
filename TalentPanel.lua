@@ -703,7 +703,7 @@ local function ShowPanel() panel:Open(_G.PlayerSpellsFrame) end
 
 local function MakePanel()
 	panel = Skin.Window({ name = "WandererTrainingTalentPanel", kind = "sheet", parent = _G.PlayerSpellsFrame, title = L.CALC_TITLE,
-		settings = "ext:training", help = L.CALC_HELP, helpPad = L.CALC_HELP_PAD, sounds = false, gap = 6, beside = { still = true },
+		settings = "ext:training#TRAINING_TALENTSPANEL", help = L.CALC_HELP, helpPad = L.CALC_HELP_PAD, sounds = false, gap = 6, beside = { still = true },
 		-- (a controller: it starts on Simulate, and the right button closes the game's talents, this panel goes with them)
 		pad = { takes = true, closeBinding = "TOGGLETALENTS" },
 		key = "talentPanel", still = "height", width = PANEL_WIDTH, height = 600, minWidth = 380, maxWidth = 580,
