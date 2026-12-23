@@ -793,7 +793,7 @@ local function MakePanel()
 			view.search:SetPoint("RIGHT", self, "RIGHT", -margin, 0)
 			-- The pages.
 			view.tabs = Skin.Tabs(self, {
-				{ "order", L.TAB_ORDER }, { "effects", L.TAB_EFFECTS }, { "build", L.TAB_BUILD }, { "compare", L.TAB_COMPARE }, { "plans", L.TAB_PLANS }, { "share", L.TAB_SHARE },
+				{ "order", L.TAB_ORDER }, { "effects", L.TAB_EFFECTS }, { "build", L.TAB_BUILD }, { "compare", L.TAB_COMPARE }, { "plans", L.TAB_PLANS }, { "share", L.SHARE },
 			}, function(key)
 				tab = key
 				ns.DrawTalentPanel()
@@ -839,11 +839,11 @@ local function MakePanel()
 			view.tie = Skin.SmallButton(plans, L.PLAN_TIE, function() ns.TiePlanToSpec(not ns.PlanTiedTo()) end, L.PLAN_TIE_DESC)
 			plans.buttons = {
 				Skin.SmallButton(plans, L.PLAN_NEW, function() Skin.AskText(L.PLAN_NEW_ASK, "", function(name) ns.NewPlan(name, false) end, 40, true) end),
-				Skin.SmallButton(plans, L.PLAN_COPY, function() ns.NewPlan(L.PLAN_COPY_NAME:format(ns.CurrentPlan().name), true) end),
-				Skin.SmallButton(plans, L.PLAN_RENAME, function() Skin.AskText(L.PLAN_RENAME_ASK, ns.CurrentPlan().name, function(name) ns.RenamePlan(name) end, 40) end),
+				Skin.SmallButton(plans, L.COPY, function() ns.NewPlan(L.PLAN_COPY_NAME:format(ns.CurrentPlan().name), true) end),
+				Skin.SmallButton(plans, L.RENAME, function() Skin.AskText(L.PLAN_RENAME_ASK, ns.CurrentPlan().name, function(name) ns.RenamePlan(name) end, 40) end),
 				Skin.SmallButton(plans, L.PLAN_NOTE, function() Skin.AskText(L.PLAN_NOTE_ASK, ns.CurrentPlan().note, function(note) ns.SetPlanNote(note) end, 200, true) end),
 				view.tie,
-				Skin.SmallButton(plans, L.PLAN_DELETE, function() Skin.Ask(L.PLAN_DELETE_ASK:format(ns.CurrentPlan().name), function() ns.DeletePlan() end) end),
+				Skin.SmallButton(plans, L.DELETE, function() Skin.Ask(L.PLAN_DELETE_ASK:format(ns.CurrentPlan().name), function() ns.DeletePlan() end) end),
 			}
 			local share = Row("share")
 			view.inspect = Skin.SmallButton(share, L.SHARE_COPY_INSPECTED, function()
@@ -853,7 +853,7 @@ local function MakePanel()
 			share.buttons = {
 				Skin.SmallButton(share, L.SHARE_CODE, function() Skin.ShowCopy(L.SHARE_CODE_SAY, ns.PlanCode() or "") end),
 				Skin.SmallButton(share, L.SHARE_WOWHEAD, function() Skin.ShowCopy(L.SHARE_WOWHEAD_SAY, ns.PlanWowhead() or "") end),
-				Skin.SmallButton(share, L.SHARE_IMPORT, Import, L.SHARE_IMPORT_DESC), view.inspect,
+				Skin.SmallButton(share, L.IMPORT, Import, L.SHARE_IMPORT_DESC), view.inspect,
 			}
 			Row("effects")
 			Row("order")

@@ -191,7 +191,7 @@ end
 function ns.Init()
 	if not (W and W.RegisterExtension) then return end
 	-- (built on Wanderer's API 38: an older Wanderer is only asked to update, nothing of it is called)
-	if (W.API or 1) < 38 then return W.Print(L.NEEDS_WANDERER) end
+	if (W.API or 1) < 43 then return W.Print(L.NEEDS_WANDERER) end -- (43: the shared words, durations, letters)
 	ns.SayOff = W.ExtensionKit("training", L).SayOff
 	refresh = U.Debounce(0.2, Refresh)
 	redraw = U.Debounce(0.2, function() ns.Draw(true) end)
@@ -243,7 +243,7 @@ function ns.Init()
 			end
 
 			o.Header(L.RANKS_KEPT_OPTION, { advanced = true })
-			local forget = o.Button(L.RANKS_KEPT_OPTION, L.RANKS_FORGET, L.RANKS_FORGET_DESC, function() ns.ForgetKeptRanks() end)
+			local forget = o.Button(L.RANKS_KEPT_OPTION, L.FORGET, L.RANKS_FORGET_DESC, function() ns.ForgetKeptRanks() end)
 			-- (with a controller: the top button keeps a rank)
 			if type(forget) == "table" then forget.descPad = L.RANKS_FORGET_DESC_PAD end
 		end,

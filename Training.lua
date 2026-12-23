@@ -852,7 +852,7 @@ end
 
 -- A lower rank taken in hand (the row's card, at Training's window), to put on a bar.
 function ns.TakeRank(id)
-	if Fighting() then return W.Print(L.RANKS_COMBAT) end
+	if Fighting() then return W.Print(L.NOT_IN_FIGHT) end
 	Pickup(id)
 end
 
@@ -886,7 +886,7 @@ function ns.RanksTooltip()
 	lines[#lines + 1] = { " " }
 	lines[#lines + 1] = Line(U.UsingPad() and L.RANKS_HINT_PAD or L.RANKS_HINT, "muted")
 	if (ns.OldRanks().macros or {})[1] then lines[#lines + 1] = Line(L.MACROS_HINT, "muted") end
-	if Fighting() then lines[#lines + 1] = Line(L.RANKS_COMBAT, "bad") end
+	if Fighting() then lines[#lines + 1] = Line(L.NOT_IN_FIGHT, "bad") end
 	return lines
 end
 
@@ -936,7 +936,7 @@ function ns.RanksClick(owner, mouse)
 	local changed, why
 	if Undoing() then changed, why = ns.UndoRanks() else changed, why = ns.UpdateRanks() end
 	if changed then return end
-	if why == "combat" then W.Print(L.RANKS_COMBAT) elseif why == "cursor" then W.Print(L.RANKS_CURSOR) end
+	if why == "combat" then W.Print(L.NOT_IN_FIGHT) elseif why == "cursor" then W.Print(L.RANKS_CURSOR) end
 end
 
 -- What a rank brings -----------------------------------------------------------------------------------------------

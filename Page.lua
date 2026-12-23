@@ -400,7 +400,7 @@ local function DrawList()
 			line.header:SetText("")
 		end
 	end
-	list.empty:SetText(query ~= "" and L.SEARCH_NONE or L.EMPTY)
+	list.empty:SetText(query ~= "" and L.NOTHING_FOUND or L.EMPTY)
 	list.empty:SetShown(#rows == 0)
 end
 
@@ -493,7 +493,7 @@ local function DrawSums()
 		view.sumAll.count:SetText(L.SUM_COUNT_LEFT_OUT:format(sums.all.count, Coins(sums.leftOut.price, ink.muted)))
 	end
 	-- Your gold against them: what is missing, for now, then for the next level.
-	local money = GetMoney and GetMoney() or 0
+	local money = U.Money()
 	local now, nextPrice = sums.now.price, sums.now.price + sums.next.price
 	local text
 	if money < now then
@@ -1039,7 +1039,7 @@ function ns.GoalMenu(owner)
 	if goal then
 		choices[1] = { text = L.GOAL_AMOUNT, glyph = "chevron", right = U.CoinsWords(goal.amount),
 			onClick = function() AskAmount(goal.name, goal.preset, goal.amount) end }
-		choices[2] = { text = L.GOAL_RENAME, glyph = "pencil", onClick = function()
+		choices[2] = { text = L.RENAME, glyph = "pencil", onClick = function()
 			Skin.AskText(L.GOAL_NAME_ASK, goal.name, function(text) ns.SetGoal(text, goal.amount, goal.preset) end, 40)
 		end }
 		choices[3] = { text = L.GOAL_CLEAR, glyph = "close", role = "muted", onClick = function() ns.SetGoal(nil) end }

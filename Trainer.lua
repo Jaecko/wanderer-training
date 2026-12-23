@@ -34,7 +34,7 @@ local filters -- the game's filters, put back when the trainer is left
 
 local Settings = ns.Settings
 local function Replaces() local settings = Settings() return settings ~= nil and settings.trainer ~= false end
-local function Money() return U.Clean(U.Safe(GetMoney)) or 0 end
+local Money = U.Money
 
 -- At a pet trainer (a hunter's pet skills) the prices are training points, never gold (the game's window shows them
 -- apart and counts them against the pet's points left).
@@ -418,7 +418,7 @@ local function DrawList()
 		ns.MarkFound(line, service ~= nil and query ~= "" and U.Matches(service.name, query, true))
 		ns.HoverRow(line)
 	end
-	list.empty:SetText(query ~= "" and L.SEARCH_NONE or L.TRAINER_NOTHING)
+	list.empty:SetText(query ~= "" and L.NOTHING_FOUND or L.TRAINER_NOTHING)
 	list.empty:SetShown(#rows == 0)
 end
 
@@ -627,7 +627,7 @@ local function Create()
 			view.learn = Skin.Button(right, "", function(btn) Buy(btn.plan or {}) end, "main", width)
 			view.learn:SetWidth(width)
 			Skin.Tooltip(view.learn, L.LEARN_DESC)
-			view.cost = Skin.SummaryLine(right, nil, L.TRAINER_COST, true)
+			view.cost = Skin.SummaryLine(right, nil, L.COL_COST, true)
 			view.cost:ClearAllPoints()
 			view.cost:SetWidth(width)
 			view.note = Skin.Text(right, "GameTooltipTextSmall", "muted")

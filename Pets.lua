@@ -250,7 +250,7 @@ local function BuildRight(item)
 				local levels = beast[2] == beast[3] and tostring(beast[2]) or (beast[2] .. "-" .. beast[3])
 				local family = FamilyName(beast[4])
 				rightRows[#rightRows + 1] = { name = name .. (kind and ("   " .. Muted(kind)) or ""), icon = ICON_BEAST, indent = 14, beast = id, title = name,
-					chip = L.PETS_BEAST_LEVEL:format(levels), tone = "grey", values = { price = zone }, plain = name,
+					chip = L.LEVEL_SOME:format(levels), tone = "grey", values = { price = zone }, plain = name,
 					tip = { name, (family and (family .. (zone ~= "" and (U.SEPARATOR .. zone) or "")) or zone), L.PETS_TIP_BEAST } }
 			end
 		end
@@ -270,7 +270,7 @@ local function DrawLeft()
 		line:Fill(row, row ~= nil and row.key == selected, nil, row and row.chip, row and row.tone)
 		ns.MarkFound(line, row ~= nil and row.item ~= nil and query ~= "" and U.Matches(row.item.name, query, true))
 	end
-	left.empty:SetText(L.SEARCH_NONE)
+	left.empty:SetText(L.NOTHING_FOUND)
 	left.empty:SetShown(#leftRows == 0)
 end
 
