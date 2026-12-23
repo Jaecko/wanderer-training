@@ -198,7 +198,8 @@ end
 
 -- A rank whose level the data does not know (spell.unsure), not yet told by your class trainer: left out of the
 -- list and of the sums, nothing about it is said.
-function ns.Unsure(spell) return spell.unsure == true and not ns.DB().levels[spell.id] end
+-- (so are the spells the game no longer gives to any class, Data/Retired.lua)
+function ns.Unsure(spell) return (spell.unsure == true or ns.RETIRED_SPELLS[spell.id] == true) and not ns.DB().levels[spell.id] end
 
 -- The level a class trainer asks for each rank it lists, kept for this character when it differs from the data's
 -- (the trainer is the truth: Forever moved some ranks). services: { { level, exact, entry } }.
