@@ -1,7 +1,7 @@
 # Wanderer Training
 
 What your trainers have for you, and what it will cost. Made for World of Warcraft Forever.
-An extension of [Wanderer](https://github.com/Jaecko/wanderer): it needs Wanderer 1.4.253 or later.
+A module of [Wanderer](https://github.com/Jaecko/wanderer): it comes with it, in the same download and with the same version.
 
 - Its own window (opened from Wanderer's bar and menu, a button on your spellbook, a key of yours or /wtraining): your class spells, weapon skills and demon tomes, in sections: to learn now, an earlier rank first, level by level, with a talent, set aside.
 - Three sums to plan ahead: now, at the next level that brings something, and everything left; your gold beside them. Prices with your reputation's discount.
@@ -14,4 +14,4 @@ An extension of [Wanderer](https://github.com/Jaecko/wanderer): it needs Wandere
 
 Built on the data of [What's Training](https://www.curseforge.com/wow/addons/whats-training) (MIT), with trainer places from CMaNGOS (GPL v3) and pfQuest (MIT); see CREDITS.md. Free software under the GNU GPL v3 or later.
 
-Download: [CurseForge](https://www.curseforge.com/wow/addons/wanderer-training). More on [wanderer-addon.com](https://wanderer-addon.com).
+Comes with [Wanderer](https://www.curseforge.com/wow/addons/wanderer), in the same download. More on [wanderer-addon.com](https://wanderer-addon.com).
